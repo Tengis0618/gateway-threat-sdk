@@ -11,7 +11,7 @@ vi.mock("../applepay/canMakePayments", () => ({
 }));
 
 // Import after the mock is registered.
-import { GatewayPay } from "../GatewayPay";
+import { GatewayPay, PreparedPayment } from "../GatewayPay";
 
 /**
  * Test double for `ApplePaySession`. Captures the callbacks the SDK assigns and
@@ -30,9 +30,12 @@ class MockApplePaySession {
     completeMerchantValidation = vi.fn();
     completePayment = vi.fn();
 
-    constructor(_version: number, _request: unknown) {}
+    constructor(
+        readonly version: number,
+        readonly request: ApplePayJS.ApplePayPaymentRequest,
+    ) {}
 
-    triggerValidateMerchant(validationURL = "https://apple.example/validate") {
+    triggerValidateMerchant(validationURL = "https://apple-pay-gateway.apple.com/paymentservices/startSession") {
         this.onvalidatemerchant?.({ validationURL });
     }
 
@@ -50,7 +53,7 @@ let currentSession: MockApplePaySession | undefined;
 function installMockApplePaySession() {
     currentSession = undefined;
     const proxy = new Proxy(MockApplePaySession, {
-        construct(target, args: [number, unknown]) {
+        construct(target, args: [number, ApplePayJS.ApplePayPaymentRequest]) {
             const inst = new (target as typeof MockApplePaySession)(...args);
             currentSession = inst;
             return inst;
@@ -59,30 +62,34 @@ function installMockApplePaySession() {
     (window as unknown as { ApplePaySession: unknown }).ApplePaySession = proxy;
 }
 
-const minimalRequest = {
-    reference: "ORDER-1",
-    total: { currency: "USD", amount: 4999 },
-    countryCode: "US",
-};
+const clientSecret = "pi_1_secret_abc";
 
 const sessionBody = {
-    sessionToken: "st_1",
-    appleMerchantId: "merchant.com.yourgateway.payments",
+    sessionToken: "st_private_value",
+    appleMerchantId: "merchant.com.example.pay",
     displayName: "Gateway",
     supportedNetworks: ["visa", "mastercard"],
     merchantCapabilities: ["supports3DS"],
-    expiresAt: "2026-08-07T00:15:00Z",
+    expiresAt: "2099-01-01T00:15:00Z",
     environment: "sandbox",
+    intent: {
+        id: "pi_1",
+        reference: "ORDER-1",
+        total: { currency: "USD", amount: 4999 },
+        lineItems: [{ label: "Coffee", amount: 4999 }],
+        countryCode: "US",
+    },
 };
 
 const merchantValidation = { merchantSession: JSON.stringify({ signed: "blob" }) };
 
 const paymentResponse = {
-    id: "pmt_1",
+    id: "pay_1",
+    intentId: "pi_1",
     status: "AUTHORIZED",
     reference: "ORDER-1",
     total: { currency: "USD", amount: 4999 },
-    authorizedAt: "2026-08-07T00:00:01Z",
+    createdAt: "2026-08-07T00:00:01Z",
     environment: "sandbox",
 };
 
@@ -93,256 +100,214 @@ function jsonResponse(body: unknown, status = 200): Response {
     });
 }
 
-describe("GatewayPay (web)", () => {
-    let originalFetch: typeof fetch;
+/** A fetch that answers each call with the next body, creating a fresh Response every time. */
+function replies(...bodies: Array<[unknown, number?]>) {
+    const queue = [...bodies];
+    return vi.fn(() => {
+        const next = queue.shift();
+        if (!next) return Promise.reject(new Error("unexpected request"));
+        return Promise.resolve(jsonResponse(next[0], next[1]));
+    });
+}
 
+function sdkWith(fetchImpl: ReturnType<typeof vi.fn>) {
+    return new GatewayPay({
+        environment: "sandbox",
+        baseUrl: "https://gateway.example.com",
+        domainName: "shop.example",
+        fetch: fetchImpl as unknown as typeof fetch,
+    });
+}
+
+function headersOf(call: unknown[]): Record<string, string> {
+    return (call[1] as RequestInit).headers as Record<string, string>;
+}
+
+/** Drives the sheet through validation and authorisation. */
+async function authorizeThroughSheet() {
+    await vi.waitFor(() => expect(currentSession!.begin).toHaveBeenCalled());
+    currentSession!.triggerValidateMerchant();
+    await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
+    currentSession!.triggerPaymentAuthorized();
+}
+
+describe("GatewayPay (web)", () => {
     beforeEach(() => {
         canMakePaymentsFn.mockReturnValue(true);
         installMockApplePaySession();
-        originalFetch = global.fetch;
     });
 
     afterEach(() => {
-        global.fetch = originalFetch;
         delete (window as unknown as { ApplePaySession?: unknown }).ApplePaySession;
         vi.restoreAllMocks();
     });
 
-    it("throws ApplePayUnavailable when canMakePayments returns false", async () => {
-        canMakePaymentsFn.mockReturnValue(false);
-        const sdk = new GatewayPay({ apiKey: "k", environment: "sandbox", baseUrl: "https://gateway.example.com" });
+    describe("preparePayment", () => {
+        it("exchanges the clientSecret for a session", async () => {
+            const fetchImpl = replies([sessionBody]);
+            const prepared = await sdkWith(fetchImpl).preparePayment({ clientSecret });
 
-        await expect(sdk.authorize(minimalRequest)).rejects.toMatchObject({
-            code: ErrorCode.ApplePayUnavailable,
+            expect(prepared.intent.total).toEqual({ currency: "USD", amount: 4999 });
+            const [url] = fetchImpl.mock.calls[0] as unknown as [string];
+            expect(new URL(url).pathname).toBe("/v1/session");
+            expect(headersOf(fetchImpl.mock.calls[0]!).Authorization).toBe(`Bearer ${clientSecret}`);
+        });
+
+        it("rejects invalid options before any network call", async () => {
+            const fetchImpl = replies();
+            await expect(sdkWith(fetchImpl).preparePayment({ clientSecret: "" })).rejects.toBeInstanceOf(GatewayError);
+            expect(fetchImpl).not.toHaveBeenCalled();
+        });
+
+        // T2: the session token is a credential, so it must not leak through serialisation.
+        it("keeps the session token out of JSON and enumerable properties", async () => {
+            const prepared = await sdkWith(replies([sessionBody])).preparePayment({ clientSecret });
+            expect(JSON.stringify(prepared)).not.toContain("st_private_value");
+            expect(Object.values(prepared).join(" ")).not.toContain("st_private_value");
         });
     });
 
-    it("throws a GatewayError for invalid input before any network call", async () => {
-        const fetchImpl = vi.fn();
-        global.fetch = fetchImpl as unknown as typeof fetch;
+    describe("authorize", () => {
+        it("opens the Apple Pay sheet synchronously, as Safari requires", async () => {
+            const sdk = sdkWith(replies([sessionBody]));
+            const prepared = await sdk.preparePayment({ clientSecret });
 
-        const sdk = new GatewayPay({ apiKey: "k", environment: "sandbox", baseUrl: "https://gateway.example.com" });
-
-        await expect(
-            sdk.authorize({ ...minimalRequest, countryCode: "USA" }),
-        ).rejects.toBeInstanceOf(GatewayError);
-        expect(fetchImpl).not.toHaveBeenCalled();
-    });
-
-    it("runs the full session → validate-merchant → payments happy path", async () => {
-        const fetchImpl = vi
-            .fn()
-            .mockResolvedValueOnce(jsonResponse(sessionBody))
-            .mockResolvedValueOnce(jsonResponse(merchantValidation))
-            .mockResolvedValueOnce(jsonResponse(paymentResponse));
-        global.fetch = fetchImpl as unknown as typeof fetch;
-
-        const sdk = new GatewayPay({
-            apiKey: "k",
-            environment: "sandbox",
-            baseUrl: "https://gateway.example.com",
-            domainName: "shop.example",
-        });
-
-        const promise = sdk.authorize(minimalRequest);
-
-        // Wait for the SDK to open the merchant session and install ApplePaySession callbacks.
-        await vi.waitFor(() => {
+            const promise = sdk.authorize(prepared);
+            // No await between the call and the check: the session already exists.
             expect(currentSession).toBeDefined();
-            expect(currentSession!.begin).toHaveBeenCalled();
+            currentSession!.triggerCancel();
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
         });
 
-        // Drive the ApplePaySession callbacks.
-        currentSession!.triggerValidateMerchant();
-        await vi.waitFor(() =>
-            expect(currentSession!.completeMerchantValidation).toHaveBeenCalledWith({
-                signed: "blob",
-            }),
-        );
+        // T1: the amount shown and charged comes from the gateway's intent, not the client.
+        it("builds the sheet from the intent's amount and items", async () => {
+            const sdk = sdkWith(replies([sessionBody]));
+            const prepared = await sdk.preparePayment({
+                clientSecret,
+                total: { currency: "USD", amount: 1 },
+            } as unknown as Parameters<typeof sdk.preparePayment>[0]);
 
-        currentSession!.triggerPaymentAuthorized();
-        await vi.waitFor(() =>
-            expect(currentSession!.completePayment).toHaveBeenCalledWith({
-                status: MockApplePaySession.STATUS_SUCCESS,
-            }),
-        );
-
-        await expect(promise).resolves.toEqual(paymentResponse);
-        expect(fetchImpl).toHaveBeenCalledTimes(3);
-
-        // The three expected endpoints, in order.
-        const paths = fetchImpl.mock.calls.map((c) => new URL(c[0] as string).pathname);
-        expect(paths).toEqual(["/v1/session", "/v1/validate-merchant", "/v1/payments"]);
-    });
-
-    it("rejects with UserCancelled when the sheet is dismissed", async () => {
-        const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(sessionBody));
-        global.fetch = fetchImpl as unknown as typeof fetch;
-
-        const sdk = new GatewayPay({
-            apiKey: "k",
-            environment: "sandbox",
-            baseUrl: "https://gateway.example.com",
-            domainName: "shop.example",
+            const promise = sdk.authorize(prepared);
+            expect(currentSession!.request.total.amount).toBe("49.99");
+            expect(currentSession!.request.currencyCode).toBe("USD");
+            expect(currentSession!.request.lineItems).toEqual([{ label: "Coffee", amount: "49.99", type: "final" }]);
+            currentSession!.triggerCancel();
+            await promise.catch(() => {});
         });
 
-        const promise = sdk.authorize(minimalRequest);
-        await vi.waitFor(() => expect(currentSession).toBeDefined());
+        it("runs session → validate-merchant → payments with the session token", async () => {
+            const fetchImpl = replies([sessionBody], [merchantValidation], [paymentResponse]);
+            const sdk = sdkWith(fetchImpl);
+            const prepared = await sdk.preparePayment({ clientSecret });
 
-        currentSession!.triggerCancel();
+            const promise = sdk.authorize(prepared);
+            await authorizeThroughSheet();
+            await vi.waitFor(() =>
+                expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_SUCCESS }),
+            );
 
-        await expect(promise).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
-    });
+            await expect(promise).resolves.toEqual(paymentResponse);
+            const paths = fetchImpl.mock.calls.map((c) => new URL((c as unknown as [string])[0]).pathname);
+            expect(paths).toEqual(["/v1/session", "/v1/validate-merchant", "/v1/payments"]);
+            expect(headersOf(fetchImpl.mock.calls[1]!).Authorization).toBe("Bearer st_private_value");
+            expect(headersOf(fetchImpl.mock.calls[2]!).Authorization).toBe("Bearer st_private_value");
 
-    it("aborts the session when merchant validation fails", async () => {
-        const fetchImpl = vi
-            .fn()
-            .mockResolvedValueOnce(jsonResponse(sessionBody))
-            .mockResolvedValueOnce(jsonResponse({ message: "invalid domain" }, 422));
-        global.fetch = fetchImpl as unknown as typeof fetch;
-
-        const sdk = new GatewayPay({
-            apiKey: "k",
-            environment: "sandbox",
-            baseUrl: "https://gateway.example.com",
-            domainName: "shop.example",
+            // T1: the payment body carries only the token, never an amount.
+            const body = JSON.parse((fetchImpl.mock.calls[2] as unknown as [string, RequestInit])[1].body as string);
+            expect(Object.keys(body)).toEqual(["token"]);
         });
 
-        const promise = sdk.authorize(minimalRequest);
-        await vi.waitFor(() => expect(currentSession).toBeDefined());
+        it("throws ApplePayUnavailable when Apple Pay is unavailable", async () => {
+            const sdk = sdkWith(replies([sessionBody]));
+            const prepared = await sdk.preparePayment({ clientSecret });
+            canMakePaymentsFn.mockReturnValue(false);
 
-        currentSession!.triggerValidateMerchant();
-
-        await expect(promise).rejects.toMatchObject({ code: ErrorCode.ValidationFailed });
-        expect(currentSession!.abort).toHaveBeenCalled();
-    });
-
-    it("completes the payment with FAILURE when authorisation errors on the backend", async () => {
-        const fetchImpl = vi
-            .fn()
-            .mockResolvedValueOnce(jsonResponse(sessionBody))
-            .mockResolvedValueOnce(jsonResponse(merchantValidation))
-            .mockResolvedValueOnce(jsonResponse({ message: "declined" }, 402));
-        global.fetch = fetchImpl as unknown as typeof fetch;
-
-        const sdk = new GatewayPay({
-            apiKey: "k",
-            environment: "sandbox",
-            baseUrl: "https://gateway.example.com",
-            domainName: "shop.example",
+            await expect(sdk.authorize(prepared)).rejects.toMatchObject({ code: ErrorCode.ApplePayUnavailable });
         });
 
-        const promise = sdk.authorize(minimalRequest);
-        await vi.waitFor(() => expect(currentSession).toBeDefined());
-
-        currentSession!.triggerValidateMerchant();
-        await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
-
-        currentSession!.triggerPaymentAuthorized();
-
-        await expect(promise).rejects.toBeInstanceOf(GatewayError);
-        expect(currentSession!.completePayment).toHaveBeenCalledWith({
-            status: MockApplePaySession.STATUS_FAILURE,
+        it("rejects with UserCancelled when the sheet is dismissed", async () => {
+            const sdk = sdkWith(replies([sessionBody]));
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            currentSession!.triggerCancel();
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
         });
-    });
 
-    // T4: an HTTP 200 that isn't a successful payment must never show sheet success.
-    it.each(["DECLINED", "FAILED", "PENDING"] as const)(
-        "completes the sheet with FAILURE but resolves the %s response",
-        async (status) => {
-            const body = { ...paymentResponse, status };
-            const fetchImpl = vi
-                .fn()
-                .mockResolvedValueOnce(jsonResponse(sessionBody))
-                .mockResolvedValueOnce(jsonResponse(merchantValidation))
-                .mockResolvedValueOnce(jsonResponse(body));
-            global.fetch = fetchImpl as unknown as typeof fetch;
-
-            const sdk = new GatewayPay({
-                apiKey: "k",
-                environment: "sandbox",
-                baseUrl: "https://gateway.example.com",
-                domainName: "shop.example",
-            });
-
-            const promise = sdk.authorize(minimalRequest);
-            await vi.waitFor(() => expect(currentSession).toBeDefined());
+        it("aborts the session when merchant validation fails", async () => {
+            const sdk = sdkWith(replies([sessionBody], [{ message: "invalid domain" }, 422]));
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
             currentSession!.triggerValidateMerchant();
-            await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
-            currentSession!.triggerPaymentAuthorized();
 
-            await expect(promise).resolves.toEqual(body);
-            expect(currentSession!.completePayment).toHaveBeenCalledWith({
-                status: MockApplePaySession.STATUS_FAILURE,
-            });
-        },
-    );
-
-    // T12: a second authorize() while one is running must not replace the first.
-    it("rejects a second authorize() while one is in progress", async () => {
-        global.fetch = vi.fn().mockResolvedValueOnce(jsonResponse(sessionBody)) as unknown as typeof fetch;
-        const sdk = new GatewayPay({
-            apiKey: "k",
-            environment: "sandbox",
-            baseUrl: "https://gateway.example.com",
-            domainName: "shop.example",
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.ValidationFailed });
+            expect(currentSession!.abort).toHaveBeenCalled();
         });
 
-        const first = sdk.authorize(minimalRequest);
-        await expect(sdk.authorize(minimalRequest)).rejects.toMatchObject({
-            code: ErrorCode.PaymentInProgress,
+        it("completes the payment with FAILURE when authorisation errors on the backend", async () => {
+            const sdk = sdkWith(replies([sessionBody], [merchantValidation], [{ message: "declined" }, 402]));
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            await authorizeThroughSheet();
+
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.Declined });
+            expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_FAILURE });
         });
 
-        await vi.waitFor(() => expect(currentSession).toBeDefined());
-        currentSession!.triggerCancel();
-        await expect(first).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
-    });
+        // T4: an HTTP 200 that isn't a successful payment must never show sheet success.
+        it.each(["DECLINED", "FAILED", "PENDING"] as const)(
+            "completes the sheet with FAILURE but resolves the %s response",
+            async (status) => {
+                const body = { ...paymentResponse, status };
+                const sdk = sdkWith(replies([sessionBody], [merchantValidation], [body]));
+                const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+                await authorizeThroughSheet();
 
-    it("accepts a new authorize() after the previous one finished", async () => {
-        global.fetch = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(sessionBody))) as unknown as typeof fetch;
-        const sdk = new GatewayPay({
-            apiKey: "k",
-            environment: "sandbox",
-            baseUrl: "https://gateway.example.com",
-            domainName: "shop.example",
-        });
-
-        const first = sdk.authorize(minimalRequest);
-        await vi.waitFor(() => expect(currentSession).toBeDefined());
-        currentSession!.triggerCancel();
-        await expect(first).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
-
-        currentSession = undefined;
-        const second = sdk.authorize(minimalRequest);
-        await vi.waitFor(() => expect(currentSession).toBeDefined());
-        currentSession!.triggerCancel();
-        await expect(second).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
-    });
-
-    // T5: nothing the SDK handles may reach the console.
-    it("writes nothing to the console during a payment", async () => {
-        const spies = (["log", "info", "debug", "warn", "error"] as const).map((m) =>
-            vi.spyOn(console, m).mockImplementation(() => {}),
+                await expect(promise).resolves.toEqual(body);
+                expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_FAILURE });
+            },
         );
-        global.fetch = vi
-            .fn()
-            .mockResolvedValueOnce(jsonResponse(sessionBody))
-            .mockResolvedValueOnce(jsonResponse(merchantValidation))
-            .mockResolvedValueOnce(jsonResponse(paymentResponse)) as unknown as typeof fetch;
-        const sdk = new GatewayPay({
-            apiKey: "k",
-            environment: "sandbox",
-            baseUrl: "https://gateway.example.com",
-            domainName: "shop.example",
+
+        // T12: a second authorize() while one is running must not replace the first.
+        it("rejects a second authorize() while one is in progress", async () => {
+            const sdk = sdkWith(replies([sessionBody], [sessionBody]));
+            const first = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            const firstSession = currentSession!;
+            const other = await sdk.preparePayment({ clientSecret });
+
+            await expect(sdk.authorize(other)).rejects.toMatchObject({ code: ErrorCode.PaymentInProgress });
+            expect(currentSession).toBe(firstSession);
+
+            firstSession.triggerCancel();
+            await expect(first).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
+
+            // The flow is released once the first payment ends.
+            const second = sdk.authorize(other);
+            currentSession!.triggerCancel();
+            await expect(second).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
         });
 
-        const promise = sdk.authorize(minimalRequest);
-        await vi.waitFor(() => expect(currentSession).toBeDefined());
-        currentSession!.triggerValidateMerchant();
-        await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
-        currentSession!.triggerPaymentAuthorized();
-        await promise;
+        it("refuses to reuse a prepared payment", async () => {
+            const sdk = sdkWith(replies([sessionBody]));
+            const prepared = await sdk.preparePayment({ clientSecret });
+            const first = sdk.authorize(prepared);
+            currentSession!.triggerCancel();
+            await first.catch(() => {});
 
-        for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+            await expect(sdk.authorize(prepared)).rejects.toMatchObject({ code: ErrorCode.Conflict });
+        });
+
+        // T5: nothing the SDK handles may reach the console.
+        it("writes nothing to the console during a payment", async () => {
+            const spies = (["log", "info", "debug", "warn", "error"] as const).map((m) =>
+                vi.spyOn(console, m).mockImplementation(() => {}),
+            );
+            const sdk = sdkWith(replies([sessionBody], [merchantValidation], [paymentResponse]));
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            await authorizeThroughSheet();
+            await promise;
+
+            for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+        });
+    });
+
+    it("exports PreparedPayment for type checks", () => {
+        expect(typeof PreparedPayment).toBe("function");
     });
 });

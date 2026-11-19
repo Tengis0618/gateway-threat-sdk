@@ -15,14 +15,13 @@ final class HTTPClientLoggingTests: XCTestCase {
         }
         let capture = LogCapture()
         let client = HTTPClient(
-            apiKey: "fake-credential-SUPERSECRET123",
             baseURL: URL(string: "https://gateway.example.com")!,
             session: StubURLProtocol.makeSession(),
             log: capture.sink
         )
 
         do {
-            _ = try await client.openSession()
+            _ = try await client.openSession(clientSecret: "fake-credential-SUPERSECRET123")
             XCTFail("Expected the 500 to throw")
         } catch {}
 
@@ -40,14 +39,13 @@ final class HTTPClientLoggingTests: XCTestCase {
         }
         let capture = LogCapture()
         let client = HTTPClient(
-            apiKey: "k",
             baseURL: URL(string: "https://gateway.example.com")!,
             session: StubURLProtocol.makeSession(),
             log: capture.sink
         )
 
         do {
-            _ = try await client.openSession()
+            _ = try await client.openSession(clientSecret: "s")
             XCTFail("Expected the incomplete session to fail decoding")
         } catch {}
 

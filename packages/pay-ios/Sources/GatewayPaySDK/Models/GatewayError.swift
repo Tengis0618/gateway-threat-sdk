@@ -4,7 +4,7 @@ public struct GatewayError: LocalizedError, CustomStringConvertible {
     public enum Code: String, Sendable {
         case networkError        = "NETWORK_ERROR"
         case timeout             = "TIMEOUT"
-        case invalidApiKey       = "INVALID_API_KEY"
+        case unauthorized        = "UNAUTHORIZED"
         case sessionExpired      = "SESSION_EXPIRED"
         case validationFailed    = "VALIDATION_FAILED"
         case applePayUnavailable = "APPLE_PAY_UNAVAILABLE"
@@ -13,6 +13,7 @@ public struct GatewayError: LocalizedError, CustomStringConvertible {
         case internalError       = "INTERNAL"
         case rateLimited         = "RATE_LIMITED"
         case paymentInProgress   = "PAYMENT_IN_PROGRESS"
+        case conflict            = "CONFLICT"
     }
 
     public let code: Code
@@ -80,9 +81,10 @@ public extension GatewayError {
 
         let code: Code
         switch status {
-        case 401: code = .invalidApiKey
+        case 401: code = .unauthorized
         case 402: code = .declined
         case 403: code = .sessionExpired
+        case 409: code = .conflict
         case 422: code = .validationFailed
         case 429: code = .rateLimited
         default:  code = .internalError

@@ -1,0 +1,30 @@
+import Foundation
+import PassKit
+
+/// Sends an authorised token to the gateway and decides what the sheet shows.
+/// Kept apart from PassKit's controller so it can be tested without presenting a sheet.
+struct PaymentSubmitter {
+    let http: HTTPClient
+
+    struct Outcome {
+        let sheetStatus: PKPaymentAuthorizationStatus
+        let result: Result<PaymentResponse, GatewayError>
+    }
+
+    func submit(token: ApplePayToken, session: MerchantSession, idempotencyKey: String) async -> Outcome {
+        do {
+            let response = try await http.authorize(
+                token: token,
+                sessionToken: session.sessionToken,
+                idempotencyKey: idempotencyKey
+            )
+            // Only AUTHORIZED and CAPTURED show success; the response itself still goes to the
+            // caller, so a DECLINED or PENDING payment is reported accurately.
+            return Outcome(sheetStatus: response.status.sheetStatus, result: .success(response))
+        } catch let error as GatewayError {
+            return Outcome(sheetStatus: .failure, result: .failure(error))
+        } catch {
+            return Outcome(sheetStatus: .failure, result: .failure(.network(error)))
+        }
+    }
+}

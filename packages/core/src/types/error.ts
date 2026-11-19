@@ -1,7 +1,7 @@
 export const ErrorCode = {
     NetworkError: "NETWORK_ERROR",
     Timeout: "TIMEOUT",
-    InvalidApiKey: "INVALID_API_KEY",
+    Unauthorized: "UNAUTHORIZED",
     SessionExpired: "SESSION_EXPIRED",
     ValidationFailed: "VALIDATION_FAILED",
     ApplePayUnavailable: "APPLE_PAY_UNAVAILABLE",
@@ -9,7 +9,8 @@ export const ErrorCode = {
     Declined: "DECLINED",
     Internal: "INTERNAL",
     RateLimited: "RATE_LIMITED",
-    PaymentInProgress: "PAYMENT_IN_PROGRESS"
+    PaymentInProgress: "PAYMENT_IN_PROGRESS",
+    Conflict: "CONFLICT"
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

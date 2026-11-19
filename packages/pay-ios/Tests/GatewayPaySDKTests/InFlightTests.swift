@@ -5,8 +5,8 @@ import XCTest
 final class InFlightTests: XCTestCase {
     override func tearDown() { StubURLProtocol.reset() }
 
-    private func request() -> PaymentRequest {
-        PaymentRequest(reference: "ORDER-1", total: Money(currency: "USD", amount: 100), countryCode: "US")
+    private func request() -> PaymentAuthorization {
+        PaymentAuthorization(clientSecret: "pi_1_secret_x")
     }
 
     func testSecondAuthorizeFailsWhileFirstIsRunningThenFlowIsReleased() {
@@ -14,8 +14,7 @@ final class InFlightTests: XCTestCase {
         StubURLProtocol.gate = gate
         StubURLProtocol.handler = { _, _ in StubURLProtocol.Reply(status: 401, body: Data(#"{"message":"bad key"}"#.utf8)) }
 
-        let sdk = GatewayPaySDK(
-            apiKey: "k",
+        let sdk = try! GatewayPaySDK(
             environment: .sandbox,
             baseURL: URL(string: "https://gateway.example.com")!,
             headerPrefix: nil,
@@ -25,7 +24,7 @@ final class InFlightTests: XCTestCase {
 
         let firstDone = expectation(description: "first completes")
         sdk.authorize(request()) { result in
-            if case .failure(let error) = result { XCTAssertEqual(error.code, .invalidApiKey) }
+            if case .failure(let error) = result { XCTAssertEqual(error.code, .unauthorized) }
             firstDone.fulfill()
         }
 
@@ -42,7 +41,7 @@ final class InFlightTests: XCTestCase {
 
         let thirdDone = expectation(description: "third runs")
         sdk.authorize(request()) { result in
-            if case .failure(let error) = result { XCTAssertEqual(error.code, .invalidApiKey) } else { XCTFail("expected failure") }
+            if case .failure(let error) = result { XCTAssertEqual(error.code, .unauthorized) } else { XCTFail("expected failure") }
             thirdDone.fulfill()
         }
         wait(for: [thirdDone], timeout: 5)

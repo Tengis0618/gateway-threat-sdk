@@ -62,9 +62,9 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 
 | ID | Threat | Actors | Assets | L | I | Severity | Owner | Status |
 |---|---|---|---|---|---|---|---|---|
-| T1 | Amount or order tampering | AC1, AC2 | A1 | High | High | Critical | Mock, SDK | Open |
-| T2 | API key extracted from a client | AC1, AC2 | A3 | High | High | Critical | Mock, SDK | Open |
-| T3 | Fulfilment based on a client-reported result | AC1 | A1, A7 | High | High | High | Merchant, Mock | Open |
+| T1 | Amount or order tampering | AC1, AC2 | A1 | High | High | Critical | Mock, SDK | Mitigated |
+| T2 | API key extracted from a client | AC1, AC2 | A3 | High | High | Critical | Mock, SDK | Mitigated |
+| T3 | Fulfilment based on a client-reported result | AC1 | A1, A7 | High | High | High | Merchant, Mock | Mitigated |
 | T4 | Sheet shows success for an unsuccessful payment | None (logic flaw) | A7 | Medium | High | High | SDK | Mitigated |
 | T5 | Session token exposed through logs | AC2 | A3 | High | Medium | High | SDK | Mitigated |
 | T6 | Credentials sent to the wrong host or over plain HTTP | AC2, AC3 | A3, A4 | Medium | High | High | SDK | Open |
@@ -84,6 +84,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** the merchant server creates an intent, and the gateway uses the intent's amount and ignores any amount from the client (ADR 0001). The amount shown in the sheet comes from the gateway.
 - **Test:** `tampered amount is rejected or ignored`.
 - **Residual risk:** a merchant that creates intents from unverified client input still has this problem.
+- **Done:** Step 2.1. The merchant server creates a payment intent with `@gateway/pay-server`; the SDKs send no amount, and the mock charges the intent total and refuses a token for any other amount. Tests: `apps/mock-gateway/test/intents.test.ts` ("ignores any amount the client sends…", "rejects a token whose amount doesn't match…"), `sdk-web.test.ts`, `PaymentSubmitterTests`.
 
 ### T2: API key extracted from a client
 
@@ -91,6 +92,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** remove API keys from all clients and use a `clientSecret` that is short-lived, single-use, and bound to an intent and origin.
 - **Test:** `SDK has no apiKey option`; `reused clientSecret rejected`; `expired clientSecret rejected`; `wrong origin rejected`.
 - **Residual risk:** a `clientSecret` stolen during its short life can still be used for that one intent, but only at its fixed amount.
+- **Done:** Step 2.1. No SDK accepts an API key. A single-use `clientSecret` that expires in 15 minutes and is bound to one origin is exchanged for a short-lived session token; secret keys are refused at client endpoints. Tests: `intents.test.ts` ("client credentials"), `GatewayPay.test.ts` ("keeps the session token out of JSON…").
 
 ### T3: Fulfilment based on a client-reported result
 
@@ -98,6 +100,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** signed webhooks with a timestamp, plus `GET /v1/payments/:id`. Merchant docs state that fulfilment must use these.
 - **Test:** `forged webhook signature rejected`; `stale webhook timestamp rejected`.
 - **Residual risk:** the SDK can't force a merchant to verify. This remains a documented integration requirement.
+- **Done:** Step 2.1. The mock signs webhooks with HMAC-SHA-256 over the timestamp and body; `verifyWebhook` rejects forged and stale ones, and `GET /v1/payments/:id` gives the authoritative status. The merchant demo marks orders paid only from verified webhooks. Tests: `packages/pay-server/src/__tests__/webhooks.test.ts`, `apps/merchant-demo/test/merchant.test.ts`.
 
 ### T4: Sheet shows success for an unsuccessful payment
 

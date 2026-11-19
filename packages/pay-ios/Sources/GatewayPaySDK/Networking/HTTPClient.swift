@@ -3,7 +3,6 @@ import Foundation
 final class HTTPClient {
     static let defaultHeaderPrefix = "X-Pay"
 
-    private let apiKey: String
     private let baseURL: URL
     private let headerPrefix: String
     private let session: URLSession
@@ -11,65 +10,53 @@ final class HTTPClient {
     private let decoder = JSONDecoder.gateway
     private let encoder = JSONEncoder.gateway
 
-    init(apiKey: String,
-         baseURL: URL,
+    init(baseURL: URL,
          headerPrefix: String = HTTPClient.defaultHeaderPrefix,
          session: URLSession = .shared,
          log: @escaping LogSink = Logger.networkSink) {
-        self.apiKey = apiKey
         self.baseURL = baseURL
         self.headerPrefix = headerPrefix
         self.session = session
         self.log = log
     }
 
-    func openSession() async throws -> MerchantSession {
-        try await post(path: Endpoints.session, body: EmptyBody())
+    /// Exchanges the single-use clientSecret for a short-lived session.
+    func openSession(clientSecret: String) async throws -> MerchantSession {
+        try await send("POST", path: Endpoints.session, body: EmptyBody(), credential: clientSecret)
     }
 
-    func validateMerchant(validationURL: URL,
-                          domain: String,
-                          displayName: String) async throws -> ApplePayMerchantSession {
-        try await post(
-            path: Endpoints.validateMerchant,
-            body: ValidateMerchantRequest(
-                validationURL: validationURL.absoluteString,
-                domainName: domain,
-                displayName: displayName
-            )
-        )
-    }
-
-    func authorize(request: PaymentRequest,
-                   token: ApplePayToken,
-                   sessionToken: String) async throws -> PaymentResponse {
-        try await post(
+    /// Sends only the token: the gateway takes the amount from the intent.
+    func authorize(token: ApplePayToken, sessionToken: String, idempotencyKey: String) async throws -> PaymentResponse {
+        try await send(
+            "POST",
             path: Endpoints.payments,
-            body: AuthorizeBody(
-                request: request,
-                token: token,
-                sessionToken: sessionToken
-            ),
-            idempotencyKey: request.idempotencyKey ?? UUID().uuidString
+            body: AuthorizeBody(token: token),
+            credential: sessionToken,
+            idempotencyKey: idempotencyKey
         )
     }
 
-    private func post<B: Encodable, R: Decodable>(
+    private func send<B: Encodable, R: Decodable>(
+        _ method: String,
         path: String,
-        body: B,
+        body: B?,
+        credential: String,
         idempotencyKey: String? = nil
     ) async throws -> R {
         var req = URLRequest(url: baseURL.appendingPathComponent(path))
-        req.httpMethod = "POST"
-        req.setValue("Bearer \(apiKey)",        forHTTPHeaderField: "Authorization")
+        req.httpMethod = method
+        req.setValue("Bearer \(credential)",    forHTTPHeaderField: "Authorization")
         req.setValue("application/json",        forHTTPHeaderField: "Content-Type")
         req.setValue("application/json",       forHTTPHeaderField: "Accept")
         req.setValue("GatewayPaySDK-iOS/2.0.0", forHTTPHeaderField: "X-Sdk-Version")
         req.setValue("@Gateway/pay-core",       forHTTPHeaderField: "\(headerPrefix)-Gateway")
         req.setValue("1.0.0",                   forHTTPHeaderField: "\(headerPrefix)-Version")
-        req.setValue(idempotencyKey ?? UUID().uuidString,
-                     forHTTPHeaderField: "Idempotency-Key")
-        req.httpBody = try encoder.encode(body)
+        if method != "GET" {
+            req.setValue(idempotencyKey ?? UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
+        }
+        if let body {
+            req.httpBody = try encoder.encode(body)
+        }
 
         let data: Data
         let response: URLResponse

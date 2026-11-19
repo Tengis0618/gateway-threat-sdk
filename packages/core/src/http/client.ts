@@ -5,7 +5,6 @@ import { buildHeaders } from "./headers";
 
 
 export interface ClientOptions {
-    apiKey: string;
     environment: Environment;
     maxRetries?: number; //max number of retires for idempotent requests
     baseUrl: string; //gateway URL, including any path prefix
@@ -18,6 +17,8 @@ export interface RequestOptions {
     method: "GET" | "POST" | "PUT" | "DELETE";
     path: string;
     body?: unknown;
+    /** Sent as a Bearer token: a secret key, clientSecret or sessionToken. */
+    credential?: string;
     idempotencyKey?: string;
     signal?: AbortSignal;
 
@@ -59,7 +60,11 @@ export class HttpClient {
         try {
             const init: RequestInit = {
                 method: req.method,
-                headers: buildHeaders(this.opts.apiKey, idempotencyKey, this.opts.headerPrefix),
+                headers: buildHeaders({
+                    ...(req.credential !== undefined && { credential: req.credential }),
+                    ...(req.method !== "GET" && { idempotencyKey }),
+                    headerPrefix: this.opts.headerPrefix,
+                }),
                 signal: controller.signal
             };
 
@@ -92,8 +97,10 @@ async function mapHttpError(res: Response, requestId?: string): Promise<GatewayE
     const message = body.message ?? res.statusText;
 
     switch(res.status) {
-        case 401: return new GatewayError(ErrorCode.InvalidApiKey, message, 401, requestId);
+        case 401: return new GatewayError(ErrorCode.Unauthorized, message, 401, requestId);
+        case 402: return new GatewayError(ErrorCode.Declined, message, 402, requestId);
         case 403: return new GatewayError(ErrorCode.SessionExpired, message, 403, requestId);
+        case 409: return new GatewayError(ErrorCode.Conflict, message, 409, requestId);
         case 422: return new GatewayError(ErrorCode.ValidationFailed, message, 422, requestId);
         case 429: return new GatewayError(ErrorCode.RateLimited, message, 429, requestId);
         default: return new GatewayError(ErrorCode.Internal, message, res.status, requestId);

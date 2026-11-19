@@ -15,9 +15,8 @@ class GatewayPayModule: NSObject {
 
     @objc static func requiresMainQueueSetup() -> Bool { true }
 
-    @objc(configure:environment:baseUrl:headerPrefix:resolver:rejecter:)
-    func configure(_ apiKey: String,
-                   environment: String,
+    @objc(configure:baseUrl:headerPrefix:resolver:rejecter:)
+    func configure(_ environment: String,
                    baseUrl: String,
                    headerPrefix: String?,
                    resolver resolve: @escaping RCTPromiseResolveBlock,
@@ -27,8 +26,14 @@ class GatewayPayModule: NSObject {
             reject("invalid_base_url", "baseUrl is not a valid URL", nil)
             return
         }
-        sdk = GatewayPaySDK(apiKey: apiKey, environment: env, baseURL: url, headerPrefix: headerPrefix)
-        resolve(nil)
+        do {
+            sdk = try GatewayPaySDK(environment: env, baseURL: url, headerPrefix: headerPrefix)
+            resolve(nil)
+        } catch let error as GatewayError {
+            reject(error.code.rawValue, error.localizedDescription, error as NSError)
+        } catch {
+            reject("invalid_configuration", error.localizedDescription, error as NSError)
+        }
     }
 
     @objc(canMakePayments:rejecter:)
@@ -46,8 +51,8 @@ class GatewayPayModule: NSObject {
             return
         }
         do {
-            let request = try PaymentRequest(dictionary: payload)
-            sdk.authorize(request) { result in
+            let authorization = try PaymentAuthorization(dictionary: payload)
+            sdk.authorize(authorization) { result in
                 switch result {
                 case .success(let response):
                     resolve(response.toDictionary())

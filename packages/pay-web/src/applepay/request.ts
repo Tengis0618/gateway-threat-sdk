@@ -1,4 +1,4 @@
-import { type MerchantSession, type PaymentRequest, type ContactField, GatewayError, ErrorCode } from "@gateway/pay-core";
+import { type AuthorizeOptions, type MerchantSession, type ContactField, GatewayError, ErrorCode } from "@gateway/pay-core";
 
 const CONTACT_FIELD_MAP: Record<ContactField, ApplePayJS.ApplePayContactField> = {
     postalAddress: "postalAddress",
@@ -26,32 +26,42 @@ export const APPLE_PAY_NETWORK_MAP: Record<string, string> = {
 
 export const toApplePayNetwork = (network: string): string => APPLE_PAY_NETWORK_MAP[network] ?? network;
 
-export function buildApplePayRequest (req: PaymentRequest, session: MerchantSession): ApplePayJS.ApplePayPaymentRequest {
-    //const rawNetworks = req.supportedNetworks ?? session.supportedNetworks;
-    const rawNetworks = (req.supportedNetworks && session.supportedNetworks.length > 0) ? req.supportedNetworks : session.supportedNetworks;
+/**
+ * Builds the Apple Pay request from the gateway session. Amounts, currency and line items
+ * come only from the intent the merchant server created, never from the client.
+ */
+export function buildApplePayRequest(session: MerchantSession, options: AuthorizeOptions): ApplePayJS.ApplePayPaymentRequest {
+    const { intent } = session;
+    const rawNetworks = options.supportedNetworks?.length ? options.supportedNetworks : session.supportedNetworks;
     const capabilities = session.merchantCapabilities?.length ? session.merchantCapabilities : (["supports3DS"] as ApplePayJS.ApplePayMerchantCapability[])
-
 
     if (!rawNetworks || rawNetworks.length === 0) {
         throw new GatewayError(ErrorCode.ApplePayUnavailable, "No supported networks")
     }
 
     return {
-        countryCode: req.countryCode,
-        currencyCode: req.total.currency,
+        countryCode: intent.countryCode,
+        currencyCode: intent.total.currency,
         merchantCapabilities: capabilities,
         supportedNetworks: rawNetworks.map(toApplePayNetwork),
+        ...(options.supportedCountries !== undefined && { supportedCountries: options.supportedCountries }),
         total: {
             label: session.displayName,
-            amount: (req.total.amount / 100).toFixed(2),
+            amount: (intent.total.amount / 100).toFixed(2),
             type: "final",
         },
-        lineItems: req.lineItems?.map((li) => ({
-            label: li.label,
-            amount: (li.amount / 100).toFixed(2),
-            type: li.type ?? "final",
-        })),
-        requiredBillingContactFields: toApplePayContactFields(req.requiredBillingContactFields),
-        requiredShippingContactFields: toApplePayContactFields(req.requiredShippingContactFields)
+        ...(intent.lineItems !== undefined && {
+            lineItems: intent.lineItems.map((li) => ({
+                label: li.label,
+                amount: (li.amount / 100).toFixed(2),
+                type: li.type ?? "final",
+            })),
+        }),
+        ...(options.requiredBillingContactFields !== undefined && {
+            requiredBillingContactFields: toApplePayContactFields(options.requiredBillingContactFields),
+        }),
+        ...(options.requiredShippingContactFields !== undefined && {
+            requiredShippingContactFields: toApplePayContactFields(options.requiredShippingContactFields),
+        }),
     }
 }

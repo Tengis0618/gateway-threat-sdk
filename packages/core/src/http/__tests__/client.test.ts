@@ -21,7 +21,6 @@ describe("HttpClient", () => {
     it("sends requests to the configured baseUrl", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
         const client = new HttpClient({
-            apiKey: "pk_test",
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetchImpl,
@@ -38,14 +37,13 @@ describe("HttpClient", () => {
 
     it("requires a baseUrl instead of falling back to a built-in host", () => {
         expect(
-            () => new HttpClient({ apiKey: "k", environment: "production", baseUrl: "" }),
+            () => new HttpClient({ environment: "production", baseUrl: "" }),
         ).toThrow("baseUrl is required");
     });
 
     it("sends neutral identification headers by default", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetchImpl,
@@ -65,7 +63,6 @@ describe("HttpClient", () => {
     it("applies a configured headerPrefix", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             headerPrefix: "X-Acme",
@@ -87,7 +84,6 @@ describe("HttpClient", () => {
     it("attaches Bearer auth and JSON headers", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
         const client = new HttpClient({
-            apiKey: "pk_test",
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetchImpl,
@@ -98,6 +94,7 @@ describe("HttpClient", () => {
             method: "POST",
             path: "/v1/payments",
             body: {},
+            credential: "pk_test",
             idempotencyKey: "6f8e0b6a-2e57-4d5f-8a5d-6c9b6b1a2f3e",
         });
 
@@ -111,7 +108,6 @@ describe("HttpClient", () => {
     it("auto-generates a UUID-shaped Idempotency-Key when the caller omits one", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
         const client = new HttpClient({
-            apiKey: "pk_test",
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetchImpl,
@@ -132,7 +128,6 @@ describe("HttpClient", () => {
     it("serialises the body as JSON", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetchImpl,
@@ -152,7 +147,6 @@ describe("HttpClient", () => {
     it("omits the body entirely when the caller passes undefined", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetchImpl,
@@ -167,7 +161,9 @@ describe("HttpClient", () => {
 
     // HTTP status → ErrorCode mapping table (matches client.ts:mapHttpError)
     it.each([
-        [401, ErrorCode.InvalidApiKey],
+        [401, ErrorCode.Unauthorized],
+        [402, ErrorCode.Declined],
+        [409, ErrorCode.Conflict],
         [403, ErrorCode.SessionExpired],
         [422, ErrorCode.ValidationFailed],
         [429, ErrorCode.RateLimited],
@@ -178,7 +174,6 @@ describe("HttpClient", () => {
             .fn()
             .mockResolvedValue(jsonResponse({ message: "nope" }, { status, statusText: "Error" }));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 0,
@@ -199,7 +194,6 @@ describe("HttpClient", () => {
             ),
         );
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 0,
@@ -216,7 +210,6 @@ describe("HttpClient", () => {
             new Response("not json", { status: 500, statusText: "Internal Server Error" }),
         );
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 0,
@@ -231,7 +224,6 @@ describe("HttpClient", () => {
     it("returns undefined on 204 No Content", async () => {
         const fetchImpl = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetchImpl,
@@ -245,7 +237,6 @@ describe("HttpClient", () => {
     it("wraps a fetch throw as a NetworkError", async () => {
         const fetchImpl = vi.fn().mockRejectedValue(new TypeError("connection refused"));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 0,
@@ -264,7 +255,6 @@ describe("HttpClient", () => {
             .mockRejectedValueOnce(new TypeError("second"))
             .mockResolvedValueOnce(jsonResponse({ ok: true }));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 3,
@@ -285,7 +275,6 @@ describe("HttpClient", () => {
             .mockRejectedValueOnce(new TypeError("second"))
             .mockResolvedValueOnce(jsonResponse({ ok: true }));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 2,
@@ -309,7 +298,6 @@ describe("HttpClient", () => {
     it("generates a different Idempotency-Key for each separate request", async () => {
         const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({})));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 0,
@@ -333,7 +321,6 @@ describe("HttpClient", () => {
             .fn()
             .mockResolvedValue(jsonResponse({ message: "bad" }, { status: 422 }));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 3,
@@ -353,7 +340,6 @@ describe("HttpClient", () => {
             .fn()
             .mockResolvedValue(jsonResponse({ message: "nope" }, { status: 401 }));
         const client = new HttpClient({
-            apiKey: "k",
             environment: "sandbox",
             baseUrl: BASE_URL,
             maxRetries: 3,
@@ -364,7 +350,7 @@ describe("HttpClient", () => {
         promise.catch(() => {})
         await vi.runAllTimersAsync();
 
-        await expect(promise).rejects.toMatchObject({ code: ErrorCode.InvalidApiKey });
+        await expect(promise).rejects.toMatchObject({ code: ErrorCode.Unauthorized });
         expect(fetchImpl).toHaveBeenCalledOnce();
     });
 
@@ -382,11 +368,32 @@ describe("HttpClient", () => {
             return Promise.resolve(jsonResponse({ ok: true }));
         } as typeof fetch;
         try {
-            const client = new HttpClient({ apiKey: "k", environment: "sandbox", baseUrl: BASE_URL, maxRetries: 0 });
+            const client = new HttpClient({ environment: "sandbox", baseUrl: BASE_URL, maxRetries: 0 });
             await expect(client.request({ method: "POST", path: "/v1/session" })).resolves.toEqual({ ok: true });
             expect(calls).toEqual([globalThis]);
         } finally {
             globalThis.fetch = original;
         }
+    });
+
+    it("sends no Authorization header without a credential", async () => {
+        const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
+        const client = new HttpClient({ environment: "sandbox", baseUrl: BASE_URL, fetchImpl, maxRetries: 0 });
+
+        await client.request({ method: "POST", path: "/v1/x" });
+
+        const headers = (fetchImpl.mock.calls[0] as [string, RequestInit])[1].headers as Record<string, string>;
+        expect(headers.Authorization).toBeUndefined();
+    });
+
+    it("sends no Idempotency-Key on GET requests", async () => {
+        const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
+        const client = new HttpClient({ environment: "sandbox", baseUrl: BASE_URL, fetchImpl, maxRetries: 0 });
+
+        await client.request({ method: "GET", path: "/v1/x", credential: "st_1" });
+
+        const headers = (fetchImpl.mock.calls[0] as [string, RequestInit])[1].headers as Record<string, string>;
+        expect(headers["Idempotency-Key"]).toBeUndefined();
+        expect(headers.Authorization).toBe("Bearer st_1");
     });
 });

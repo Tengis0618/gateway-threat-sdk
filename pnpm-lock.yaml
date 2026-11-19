@@ -73,12 +73,83 @@ importers:
         specifier: workspace:*
         version: link:../../packages/pay-web
     devDependencies:
+      '@gateway/mock-gateway':
+        specifier: workspace:*
+        version: link:../mock-gateway
       typescript:
         specifier: ^5.5.4
         version: 5.9.3
       vite:
         specifier: ^5.4.0
         version: 5.4.21(@types/node@20.19.41)(terser@5.48.0)
+
+  apps/merchant-demo:
+    dependencies:
+      '@gateway/pay-core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@gateway/pay-server':
+        specifier: workspace:^
+        version: link:../../packages/pay-server
+      '@hono/node-server':
+        specifier: 1.19.18
+        version: 1.19.18(hono@4.13.16)
+      hono:
+        specifier: 4.13.16
+        version: 4.13.16
+    devDependencies:
+      '@gateway/mock-gateway':
+        specifier: workspace:^
+        version: link:../mock-gateway
+      '@types/node':
+        specifier: ^20.19.41
+        version: 20.19.41
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(postcss@8.5.15)(typescript@5.9.3)(yaml@2.9.0)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.9
+        version: 2.1.9(@types/node@20.19.41)(jsdom@29.1.1)(terser@5.48.0)
+
+  apps/mock-gateway:
+    dependencies:
+      '@gateway/pay-core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@gateway/pay-server':
+        specifier: workspace:^
+        version: link:../../packages/pay-server
+      '@hono/node-server':
+        specifier: 1.19.18
+        version: 1.19.18(hono@4.13.16)
+      hono:
+        specifier: 4.13.16
+        version: 4.13.16
+    devDependencies:
+      '@gateway/pay-web':
+        specifier: workspace:^
+        version: link:../../packages/pay-web
+      '@types/applepayjs':
+        specifier: ^14.0.9
+        version: 14.0.9
+      '@types/node':
+        specifier: ^20.19.41
+        version: 20.19.41
+      jsdom:
+        specifier: ^29.1.1
+        version: 29.1.1
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(postcss@8.5.15)(typescript@5.9.3)(yaml@2.9.0)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.9
+        version: 2.1.9(@types/node@20.19.41)(jsdom@29.1.1)(terser@5.48.0)
 
   packages/core:
     dependencies:
@@ -129,6 +200,25 @@ importers:
       typescript:
         specifier: ^5.5.4
         version: 5.9.3
+
+  packages/pay-server:
+    dependencies:
+      '@gateway/pay-core':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ^20.19.41
+        version: 20.19.41
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(postcss@8.5.15)(typescript@5.9.3)(yaml@2.9.0)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.9
+        version: 2.1.9(@types/node@20.19.41)(jsdom@29.1.1)(terser@5.48.0)
 
   packages/pay-web:
     dependencies:
@@ -1341,6 +1431,12 @@ packages:
 
   '@hapi/topo@5.1.0':
     resolution: {integrity: sha512-foQZKJig7Ob0BMAYBfcJk8d77QtOe7Wo4ox7ff1lQYoNNAb6jwcY1ncdoy2e9wQZzvNy7ODZCYJkK8kzmcAnAg==}
+
+  '@hono/node-server@1.19.18':
+    resolution: {integrity: sha512-609kppIP9GITS+EwPyB6Kiq8z2yXONaYD1VHpo7MMP9celRJYbkFr9KakJncHwK0EK/XYtlogqmrLchDv5HX5w==}
+    engines: {node: '>=18.14.1'}
+    peerDependencies:
+      hono: ^4
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2927,6 +3023,10 @@ packages:
 
   hermes-parser@0.23.1:
     resolution: {integrity: sha512-oxl5h2DkFW83hT4DAUJorpah8ou4yvmweUzLJmmr6YV2cezduCdlil1AvU/a/xSsAFo4WUcNA4GoV5Bvq6JffA==}
+
+  hono@4.13.16:
+    resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
+    engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@6.0.0:
     resolution: {integrity: sha512-CV9TW3Y3f8/wT0BRFc1/KAVQ3TUHiXmaAb6VW9vtiMFf7SLoMd1PdAc4W3KFOFETBJUb90KatHqlsZMWV+R9Gg==}
@@ -6040,6 +6140,10 @@ snapshots:
     dependencies:
       '@hapi/hoek': 9.3.0
 
+  '@hono/node-server@1.19.18(hono@4.13.16)':
+    dependencies:
+      hono: 4.13.16
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -6987,7 +7091,9 @@ snapshots:
     transitivePeerDependencies:
       - '@babel/core'
       - '@babel/preset-env'
+      - bufferutil
       - supports-color
+      - utf-8-validate
 
   '@react-native/normalize-colors@0.75.2': {}
 
@@ -8278,6 +8384,8 @@ snapshots:
     dependencies:
       hermes-estree: 0.23.1
 
+  hono@4.13.16: {}
+
   html-encoding-sniffer@6.0.0:
     dependencies:
       '@exodus/bytes': 1.15.1
@@ -9558,8 +9666,10 @@ snapshots:
       which: 2.0.2
       yargs: 17.7.3
     transitivePeerDependencies:
+      - bufferutil
       - supports-color
       - typescript
+      - utf-8-validate
 
   react-native@0.75.2(@babel/core@7.29.7)(@babel/preset-env@7.29.7(@babel/core@7.29.7))(@types/react@18.3.31)(react@18.3.1)(typescript@5.9.3):
     dependencies:

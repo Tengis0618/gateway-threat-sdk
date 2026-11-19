@@ -16,8 +16,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
-	<key>GatewayAPIKey</key>
-	<string>$(GATEWAY_API_KEY)</string>
+	<key>GatewayMerchantURL</key>
+	<string>$(GATEWAY_MERCHANT_URL)</string>
 	<key>GatewayBaseURL</key>
 	<string>$(GATEWAY_BASE_URL)</string>
 	<key>GatewayHeaderPrefix</key>

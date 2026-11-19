@@ -25,29 +25,32 @@ extension PaymentStatus {
 
 public struct PaymentResponse: Codable, Equatable, Sendable {
     public let id: String
+    public let intentId: String
     public let status: PaymentStatus
     public let reference: String
     public let total: Money
-    public let authorizedAt: String
+    public let createdAt: String
     public let authorizationCode: String?
     public let declineReason: String?
     public let environment: GatewayEnvironment
 
     public init(
         id: String,
+        intentId: String,
         status: PaymentStatus,
         reference: String,
         total: Money,
-        authorizedAt: String,
+        createdAt: String,
         authorizationCode: String? = nil,
         declineReason: String? = nil,
         environment: GatewayEnvironment
     ) {
         self.id = id
+        self.intentId = intentId
         self.status = status
         self.reference = reference
         self.total = total
-        self.authorizedAt = authorizedAt
+        self.createdAt = createdAt
         self.authorizationCode = authorizationCode
         self.declineReason = declineReason
         self.environment = environment

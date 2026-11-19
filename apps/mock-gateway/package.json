@@ -1,0 +1,44 @@
+{
+  "name": "@gateway/mock-gateway",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Reference mock gateway for tests and demos. Never use it for real payments.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./simulator": {
+      "types": "./dist/simulator.d.ts",
+      "import": "./dist/simulator.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@gateway/pay-core": "workspace:^",
+    "@gateway/pay-server": "workspace:^",
+    "@hono/node-server": "1.19.18",
+    "hono": "4.13.16"
+  },
+  "devDependencies": {
+    "@gateway/pay-web": "workspace:^",
+    "@types/applepayjs": "^14.0.9",
+    "@types/node": "^20.19.41",
+    "jsdom": "^29.1.1",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  }
+}

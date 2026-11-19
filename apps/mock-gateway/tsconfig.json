@@ -1,0 +1,9 @@
+{
+    "extends": "../../tooling/tsconfig/base.json",
+    "compilerOptions": {
+        "lib": ["ES2022", "DOM"],
+        "types": ["node", "applepayjs"],
+        "noEmit": true
+    },
+    "include": ["src/**/*.ts", "test/**/*.ts"]
+}

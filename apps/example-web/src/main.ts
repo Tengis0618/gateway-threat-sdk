@@ -1,51 +1,99 @@
-import { GatewayPay, loadApplePaySDK } from "@gateway/pay-web";
+import { GatewayPay, loadApplePaySDK, type PreparedPayment } from "@gateway/pay-web";
+import type { PaymentResponse } from "@gateway/pay-core";
 
-const baseUrl = import.meta.env.VITE_GATEWAY_BASE_URL;
+const env = import.meta.env;
+const baseUrl = env.VITE_GATEWAY_BASE_URL;
 if (!baseUrl) throw new Error("Set VITE_GATEWAY_BASE_URL in apps/example-web/.env.local");
+const merchantUrl = env.VITE_MERCHANT_URL ?? "/merchant";
+const simulate = env.VITE_SIMULATE_APPLE_PAY === "true";
 
-const headerPrefix = import.meta.env.VITE_GATEWAY_HEADER_PREFIX;
+// Simulated Apple Pay lets the whole flow run against the mock gateway in any browser.
+if (simulate) {
+    const { installSimulatedApplePay } = await import("@gateway/mock-gateway/simulator");
+    installSimulatedApplePay(window as never);
+}
 
 const pay = new GatewayPay({
-    apiKey: import.meta.env.VITE_GATEWAY_API_KEY ?? "pk_sandbox_demo",
-    environment: import.meta.env.VITE_GATEWAY_ENVIRONMENT === "production" ? "production" : "sandbox",
+    environment: env.VITE_GATEWAY_ENVIRONMENT === "production" ? "production" : "sandbox",
     baseUrl, // a relative path is routed through the Vite proxy
-    ...(headerPrefix && { headerPrefix }),
+    ...(env.VITE_GATEWAY_HEADER_PREFIX && { headerPrefix: env.VITE_GATEWAY_HEADER_PREFIX }),
 });
 
 const container = document.querySelector<HTMLDivElement>("#apple-pay-container")!;
 const out = document.querySelector<HTMLPreElement>("#out")!;
 
-// Load Apple's official <apple-pay-button> custom element.
-await loadApplePaySDK();
+interface Checkout {
+    intentId: string;
+    payment: PreparedPayment;
+}
+
+/** Asks the merchant server for a payment intent, then prepares it before the customer clicks. */
+async function checkout(): Promise<Checkout> {
+    const res = await fetch(`${merchantUrl}/checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product: "coffee" }),
+    });
+    if (!res.ok) throw new Error(`Merchant server returned ${res.status}`);
+    const { clientSecret, intentId } = (await res.json()) as { clientSecret: string; intentId: string };
+    return { intentId, payment: await pay.preparePayment({ clientSecret }) };
+}
+
+/** The order status as the merchant server knows it, from the gateway's signed webhook. */
+async function confirmedOrder(intentId: string): Promise<unknown> {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return (await fetch(`${merchantUrl}/orders/${intentId}`)).json();
+}
+
+function formatTotal(payment: PreparedPayment): string {
+    const { amount, currency } = payment.intent.total;
+    return `${(amount / 100).toFixed(2)} ${currency}`;
+}
+
+if (!simulate) await loadApplePaySDK();
 
 if (!pay.canMakePayments()) {
     out.textContent =
-        "Apple Pay isn't available in this browser. Open in Safari (macOS/iOS) or Chrome on iOS.";
+        "Apple Pay isn't available in this browser. Open in Safari (macOS/iOS), or set VITE_SIMULATE_APPLE_PAY=true.";
 } else {
-    // Create the official Apple Pay button element directly — no createApplePayButton wrapper.
-    const btn = document.createElement("apple-pay-button");
-    btn.setAttribute("buttonstyle", "black");
-    btn.setAttribute("type", "buy");
-    btn.setAttribute("locale", "en-US");
+    let current: Checkout | undefined;
+    const btn = simulate ? document.createElement("button") : document.createElement("apple-pay-button");
+    if (simulate) {
+        btn.textContent = "Pay (simulated Apple Pay)";
+    } else {
+        btn.setAttribute("buttonstyle", "black");
+        btn.setAttribute("type", "buy");
+        btn.setAttribute("locale", "en-US");
+    }
 
-    btn.addEventListener("click", async () => {
-        out.textContent = "Contacting gateway…";
+    async function refresh() {
+        current = undefined;
         try {
-            const response = await pay.authorize({
-                reference: `DEMO-${Date.now()}`,
-                total: { currency: "MNT", amount: 1000 },
-                countryCode: "MN",
-                supportedNetworks: ["visa", "mastercard", "amex"],
-                description: "Demo",
-            });
-            out.textContent = JSON.stringify(response, null, 2);
+            current = await checkout();
+            out.textContent = `Ready to pay ${formatTotal(current.payment)}.`;
         } catch (err) {
-            console.error("[authorize threw]", err);
-            out.textContent =
-                err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+            out.textContent = `Could not start checkout: ${err instanceof Error ? err.message : String(err)}`;
         }
+    }
+
+    btn.addEventListener("click", () => {
+        if (!current) return;
+        const { intentId, payment } = current;
+        // authorize() is called straight from the click, with no await before it.
+        pay.authorize(payment).then(
+            async (response: PaymentResponse) => {
+                out.textContent = `SDK result (for display only):\n${JSON.stringify(response, null, 2)}`;
+                const order = await confirmedOrder(intentId);
+                out.textContent += `\n\nMerchant server (from the signed webhook):\n${JSON.stringify(order, null, 2)}`;
+                await refresh();
+            },
+            async (err: unknown) => {
+                out.textContent = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+                await refresh();
+            },
+        );
     });
 
     container.appendChild(btn);
-    out.textContent = "Ready. Tap the button to pay.";
+    await refresh();
 }

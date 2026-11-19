@@ -8,12 +8,17 @@ struct ContentView: View {
     @State private var status: String = "Idle"
     @State private var busy: Bool = false
 
-    private let sdk = GatewayPaySDK(
-        apiKey: ContentView.apiKey,
-        environment: .sandbox,
-        baseURL: ContentView.baseURL,
-        headerPrefix: ContentView.configValue(env: "GATEWAY_HEADER_PREFIX", plist: "GatewayHeaderPrefix")
-    )
+    private let sdk: GatewayPaySDK = {
+        do {
+            return try GatewayPaySDK(
+                environment: .sandbox,
+                baseURL: ContentView.url(env: "GATEWAY_BASE_URL", plist: "GatewayBaseURL"),
+                headerPrefix: ContentView.configValue(env: "GATEWAY_HEADER_PREFIX", plist: "GatewayHeaderPrefix")
+            )
+        } catch {
+            fatalError("Invalid gateway configuration: \(error)")
+        }
+    }()
 
     /// Reads a scheme environment variable first, then the value from Secrets.xcconfig.
     private static func configValue(env: String, plist: String) -> String? {
@@ -27,16 +32,22 @@ struct ContentView: View {
         return nil
     }
 
-    private static var baseURL: URL {
-        guard let value = configValue(env: "GATEWAY_BASE_URL", plist: "GatewayBaseURL"),
-              let url = URL(string: value) else {
-            fatalError("Set GATEWAY_BASE_URL in apps/example-ios/Secrets.xcconfig")
+    private static func url(env: String, plist: String) -> URL {
+        guard let value = configValue(env: env, plist: plist), let url = URL(string: value) else {
+            fatalError("Set \(env) in apps/example-ios/Secrets.xcconfig")
         }
         return url
     }
 
-    private static var apiKey: String {
-        configValue(env: "GATEWAY_KEY", plist: "GatewayAPIKey") ?? "pk_sandbox_demo"
+    /// Asks the merchant server for a payment intent. The server sets the price.
+    private static func createCheckout() async throws -> String {
+        var request = URLRequest(url: url(env: "GATEWAY_MERCHANT_URL", plist: "GatewayMerchantURL").appendingPathComponent("checkout"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(#"{"product":"coffee"}"#.utf8)
+        let (data, _) = try await URLSession.shared.data(for: request)
+        struct Checkout: Decodable { let clientSecret: String }
+        return try JSONDecoder().decode(Checkout.self, from: data).clientSecret
     }
 
     var body: some View {
@@ -65,22 +76,30 @@ struct ContentView: View {
 
     private func pay() {
         busy = true
-        status = "Contacting gateway…"
+        status = "Contacting merchant server…"
 
-        let request = PaymentRequest(
-            reference: "DEMO-\(UUID().uuidString.prefix(6))",
-            total: Money(currency: "MNT", amount: 1000),
-            description: "Demo coffee", countryCode: "MN"
-        )
+        Task {
+            let clientSecret: String
+            do {
+                clientSecret = try await ContentView.createCheckout()
+            } catch {
+                await MainActor.run {
+                    busy = false
+                    status = "Could not start checkout: \(error.localizedDescription)"
+                }
+                return
+            }
 
-        sdk.authorize(request) { result in
-            DispatchQueue.main.async {
-                busy = false
-                switch result {
-                case .success(let response):
-                    status = "\(response.status.rawValue)  id=\(response.id)"
-                case .failure(let error):
-                    status = "[\(error.code.rawValue)] \(error.message)"
+            sdk.authorize(PaymentAuthorization(clientSecret: clientSecret)) { result in
+                DispatchQueue.main.async {
+                    busy = false
+                    switch result {
+                    case .success(let response):
+                        // For display only: the merchant server confirms the order from its webhook.
+                        status = "\(response.status.rawValue)  id=\(response.id)"
+                    case .failure(let error):
+                        status = "[\(error.code.rawValue)] \(error.message)"
+                    }
                 }
             }
         }

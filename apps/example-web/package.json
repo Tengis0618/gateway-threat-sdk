@@ -14,6 +14,7 @@
         "@gateway/pay-web": "workspace:*"
     },
     "devDependencies": {
+        "@gateway/mock-gateway": "workspace:*",
         "typescript": "^5.5.4",
         "vite": "^5.4.0"
     }

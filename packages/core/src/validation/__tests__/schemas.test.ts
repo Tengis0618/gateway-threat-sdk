@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { moneySchema, lineItemsSchema, paymentRequestSchema } from "../schemas";
+import { moneySchema, lineItemsSchema, paymentIntentRequestSchema, authorizeOptionsSchema } from "../schemas";
 
 describe("moneySchema", () => {
     it("accepts a valid ISO-4217 currency and non-negative integer amount", () => {
@@ -45,122 +45,47 @@ describe("lineItemsSchema", () => {
     });
 });
 
-describe("paymentRequestSchema", () => {
+describe("paymentIntentRequestSchema", () => {
     const minimal = {
         reference: "ORDER-1",
         total: { currency: "USD", amount: 4999 },
         countryCode: "US",
+        origin: "https://shop.example",
     };
 
-    it("accepts a minimal request with just reference, total, and countryCode", () => {
-        expect(paymentRequestSchema.safeParse(minimal).success).toBe(true);
+    it("accepts a minimal intent", () => {
+        expect(paymentIntentRequestSchema.safeParse(minimal).success).toBe(true);
+    });
+
+    it("requires an origin", () => {
+        const { origin: _origin, ...noOrigin } = minimal;
+        expect(paymentIntentRequestSchema.safeParse(noOrigin).success).toBe(false);
     });
 
     it("rejects a request missing the reference", () => {
         const { reference: _reference, ...noRef } = minimal;
-        expect(paymentRequestSchema.safeParse(noRef).success).toBe(false);
+        expect(paymentIntentRequestSchema.safeParse(noRef).success).toBe(false);
     });
 
     it("rejects references longer than 64 characters", () => {
-        expect(
-            paymentRequestSchema.safeParse({ ...minimal, reference: "x".repeat(65) }).success,
-        ).toBe(false);
+        expect(paymentIntentRequestSchema.safeParse({ ...minimal, reference: "x".repeat(65) }).success).toBe(false);
     });
 
     it("rejects a countryCode that is not exactly 2 characters", () => {
-        expect(
-            paymentRequestSchema.safeParse({ ...minimal, countryCode: "USA" }).success,
-        ).toBe(false);
-    });
-
-    it("rejects an idempotencyKey that is not a UUID", () => {
-        expect(
-            paymentRequestSchema.safeParse({ ...minimal, idempotencyKey: "not-a-uuid" }).success,
-        ).toBe(false);
-    });
-
-    it("accepts a UUID idempotencyKey", () => {
-        expect(
-            paymentRequestSchema.safeParse({
-                ...minimal,
-                idempotencyKey: "6f8e0b6a-2e57-4d5f-8a5d-6c9b6b1a2f3e",
-            }).success,
-        ).toBe(true);
+        expect(paymentIntentRequestSchema.safeParse({ ...minimal, countryCode: "USA" }).success).toBe(false);
     });
 
     it("rejects descriptions longer than 280 characters", () => {
-        expect(
-            paymentRequestSchema.safeParse({ ...minimal, description: "x".repeat(281) }).success,
-        ).toBe(false);
+        expect(paymentIntentRequestSchema.safeParse({ ...minimal, description: "x".repeat(281) }).success).toBe(false);
     });
 
-    // REGRESSION: earlier revisions of this schema used the key `supportedCountried`,
-    // which caused values under `supportedCountries` to be silently dropped.
-    it("preserves `supportedCountries` under its correctly-spelled key", () => {
-        const parsed = paymentRequestSchema.safeParse({
-            ...minimal,
-            supportedCountries: ["US", "CA"],
-        });
-        expect(parsed.success).toBe(true);
-        if (parsed.success) {
-            expect(parsed.data.supportedCountries).toEqual(["US", "CA"]);
-        }
-    });
-
-    it("rejects supportedCountries entries that are not 2 characters", () => {
-        expect(
-            paymentRequestSchema.safeParse({
-                ...minimal,
-                supportedCountries: ["USA"],
-            }).success,
-        ).toBe(false);
-    });
-
-    // REGRESSION: earlier revisions used the key `metada`.
-    it("preserves `metadata` under its correctly-spelled key", () => {
-        const parsed = paymentRequestSchema.safeParse({
-            ...minimal,
-            metadata: { orderId: "42", channel: "web" },
-        });
-        expect(parsed.success).toBe(true);
-        if (parsed.success) {
-            expect(parsed.data.metadata).toEqual({ orderId: "42", channel: "web" });
-        }
-    });
-
-    it("accepts every documented card network", () => {
-        expect(
-            paymentRequestSchema.safeParse({
-                ...minimal,
-                supportedNetworks: [
-                    "visa",
-                    "mastercard",
-                    "amex",
-                    "discover",
-                    "interac",
-                    "jcb",
-                    "unionpay",
-                    "mada",
-                    "elo",
-                ],
-            }).success,
-        ).toBe(true);
-    });
-
-    it("rejects unknown supportedNetworks values", () => {
-        expect(
-            paymentRequestSchema.safeParse({
-                ...minimal,
-                supportedNetworks: ["googlepay"],
-            }).success,
-        ).toBe(false);
+    it("preserves metadata", () => {
+        const parsed = paymentIntentRequestSchema.safeParse({ ...minimal, metadata: { orderId: "42" } });
+        expect(parsed.success && parsed.data.metadata).toEqual({ orderId: "42" });
     });
 
     it("emits path-scoped error messages for failures", () => {
-        const parsed = paymentRequestSchema.safeParse({
-            ...minimal,
-            total: { currency: "US", amount: -1 },
-        });
+        const parsed = paymentIntentRequestSchema.safeParse({ ...minimal, total: { currency: "US", amount: -1 } });
         expect(parsed.success).toBe(false);
         if (!parsed.success) {
             const paths = parsed.error.errors.map((e) => e.path.join("."));
@@ -168,10 +93,51 @@ describe("paymentRequestSchema", () => {
             expect(paths).toContain("total.amount");
         }
     });
+});
+
+describe("authorizeOptionsSchema", () => {
+    const minimal = { clientSecret: "pi_1_secret_abc" };
+
+    it("accepts just a clientSecret", () => {
+        expect(authorizeOptionsSchema.safeParse(minimal).success).toBe(true);
+    });
+
+    it("has no amount: a client-supplied total is stripped", () => {
+        const parsed = authorizeOptionsSchema.safeParse({ ...minimal, total: { currency: "USD", amount: 1 } });
+        expect(parsed.success).toBe(true);
+        expect(parsed.success && "total" in parsed.data).toBe(false);
+    });
+
+    it("requires a non-empty clientSecret", () => {
+        expect(authorizeOptionsSchema.safeParse({ clientSecret: "" }).success).toBe(false);
+        expect(authorizeOptionsSchema.safeParse({}).success).toBe(false);
+    });
+
+    it("rejects an idempotencyKey that is not a UUID", () => {
+        expect(authorizeOptionsSchema.safeParse({ ...minimal, idempotencyKey: "not-a-uuid" }).success).toBe(false);
+    });
+
+    it("accepts a UUID idempotencyKey", () => {
+        expect(
+            authorizeOptionsSchema.safeParse({ ...minimal, idempotencyKey: "6f8e0b6a-2e57-4d5f-8a5d-6c9b6b1a2f3e" }).success,
+        ).toBe(true);
+    });
+
+    it("accepts every documented card network and rejects unknown ones", () => {
+        const all = ["visa", "mastercard", "amex", "discover", "interac", "jcb", "unionpay", "mada", "elo"];
+        expect(authorizeOptionsSchema.safeParse({ ...minimal, supportedNetworks: all }).success).toBe(true);
+        expect(authorizeOptionsSchema.safeParse({ ...minimal, supportedNetworks: ["googlepay"] }).success).toBe(false);
+    });
+
+    it("keeps supportedCountries and rejects entries that are not 2 characters", () => {
+        const parsed = authorizeOptionsSchema.safeParse({ ...minimal, supportedCountries: ["US", "CA"] });
+        expect(parsed.success && parsed.data.supportedCountries).toEqual(["US", "CA"]);
+        expect(authorizeOptionsSchema.safeParse({ ...minimal, supportedCountries: ["USA"] }).success).toBe(false);
+    });
 
     // validate() strips unknown keys, so a missing schema entry silently drops the field.
     it("keeps requested billing and shipping contact fields", () => {
-        const parsed = paymentRequestSchema.safeParse({
+        const parsed = authorizeOptionsSchema.safeParse({
             ...minimal,
             requiredBillingContactFields: ["postalAddress", "name"],
             requiredShippingContactFields: ["emailAddress", "phoneNumber"],
@@ -184,8 +150,6 @@ describe("paymentRequestSchema", () => {
     });
 
     it("rejects unknown contact fields", () => {
-        expect(
-            paymentRequestSchema.safeParse({ ...minimal, requiredBillingContactFields: ["ssn"] }).success,
-        ).toBe(false);
+        expect(authorizeOptionsSchema.safeParse({ ...minimal, requiredBillingContactFields: ["ssn"] }).success).toBe(false);
     });
 });

@@ -5,22 +5,22 @@ import AppKit
 #endif
 
 final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDelegate {
-    private let http: HTTPClient
+    private let submitter: PaymentSubmitter
     private var controller: PKPaymentAuthorizationController?
-    private var pendingRequest: PaymentRequest?
     private var pendingSession: MerchantSession?
+    private var pendingIdempotencyKey: String?
     private var completion: ((Result<PaymentResponse, GatewayError>) -> Void)?
 
     init(http: HTTPClient) {
-        self.http = http
+        self.submitter = PaymentSubmitter(http: http)
     }
 
     func present(apRequest: PKPaymentRequest,
-                 request: PaymentRequest,
                  session: MerchantSession,
+                 idempotencyKey: String,
                  completion: @escaping (Result<PaymentResponse, GatewayError>) -> Void) async throws {
-        self.pendingRequest = request
         self.pendingSession = session
+        self.pendingIdempotencyKey = idempotencyKey
         self.completion = completion
 
         let c = PKPaymentAuthorizationController(paymentRequest: apRequest)
@@ -43,7 +43,7 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
         didAuthorizePayment payment: PKPayment,
         handler completion: @escaping (PKPaymentAuthorizationResult) -> Void
     ) {
-        guard let request = pendingRequest, let session = pendingSession else {
+        guard let session = pendingSession, let idempotencyKey = pendingIdempotencyKey else {
             completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
             return
         }
@@ -61,31 +61,11 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
         }
 
         Task {
-            do {
-                let response = try await http.authorize(
-                    request: request,
-                    token: token,
-                    sessionToken: session.sessionToken
-                )
-                await MainActor.run {
-                    // Only AUTHORIZED and CAPTURED show success; the response itself still goes
-                    // to the caller, so a DECLINED or PENDING payment is reported accurately.
-                    completion(PKPaymentAuthorizationResult(status: response.status.sheetStatus, errors: nil))
-                    userCompletion?(.success(response))
-                    self.completion = nil
-                }
-            } catch let err as GatewayError {
-                await MainActor.run {
-                    completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
-                    userCompletion?(.failure(err))
-                    self.completion = nil
-                }
-            } catch {
-                await MainActor.run {
-                    completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
-                    userCompletion?(.failure(.network(error)))
-                    self.completion = nil
-                }
+            let outcome = await submitter.submit(token: token, session: session, idempotencyKey: idempotencyKey)
+            await MainActor.run {
+                completion(PKPaymentAuthorizationResult(status: outcome.sheetStatus, errors: nil))
+                userCompletion?(outcome.result)
+                self.completion = nil
             }
         }
     }
@@ -116,8 +96,8 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
     #endif
 
     private func cleanup() {
-        pendingRequest = nil
         pendingSession = nil
+        pendingIdempotencyKey = nil
         completion = nil
         controller = nil
     }

@@ -1,18 +1,17 @@
-import { NativeModule, Platform, Linking, NativeModules } from "react-native";
+import { Platform, Linking, NativeModules } from "react-native";
 import {
-    paymentRequestSchema, validate, GatewayError, ErrorCode, type Environment, type PaymentRequest, type PaymentResponse 
+    authorizeOptionsSchema, validate, GatewayError, ErrorCode, type AuthorizeOptions, type Environment, type PaymentResponse,
 } from "@gateway/pay-core";
 
 interface NativeGatewayPay {
-    configure(apiKey: string, environment: Environment, baseUrl: string, headerPrefix: string | null): Promise<void>;
+    configure(environment: Environment, baseUrl: string, headerPrefix: string | null): Promise<void>;
     canMakePayments(): Promise<boolean>;
-    authorize(request: PaymentRequest): Promise<PaymentResponse>;
+    authorize(options: AuthorizeOptions): Promise<PaymentResponse>;
 }
 
 const native: NativeGatewayPay | undefined = NativeModules.GatewayPay;
 
 export interface GatewayPayOptions {
-    apiKey: string,
     environment: Environment,
     baseUrl: string,
     headerPrefix?: string,
@@ -24,7 +23,7 @@ export class GatewayPay {
     constructor(private readonly opts: GatewayPayOptions) {
         if (Platform.OS === "ios") {
             if (!native) throw new Error("GatewayPay native module not linked")
-            void native.configure(opts.apiKey, opts.environment, opts.baseUrl, opts.headerPrefix ?? null)
+            void native.configure(opts.environment, opts.baseUrl, opts.headerPrefix ?? null)
         }
     }
 
@@ -33,9 +32,14 @@ export class GatewayPay {
         return Promise.resolve(!!this.opts.webCheckoutUrl);
     }
 
-    async authorize(request: PaymentRequest): Promise<PaymentResponse> {
-        const validated = validate(paymentRequestSchema, request) as PaymentRequest;
-    
+    /**
+     * Starts a payment with the single-use clientSecret your server got when it created the
+     * payment intent. The amount is fixed by that intent. Check `response.status`, and fulfil
+     * orders only from your server's webhook or payment lookup.
+     */
+    async authorize(options: AuthorizeOptions): Promise<PaymentResponse> {
+        const validated = validate(authorizeOptionsSchema, options) as AuthorizeOptions;
+
         if (Platform.OS === "ios") {
             return native!.authorize(validated);
         }

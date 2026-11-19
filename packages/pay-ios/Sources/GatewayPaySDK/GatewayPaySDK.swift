@@ -14,9 +14,11 @@ public final class GatewayPaySDK {
     private let lock = NSLock()
     private var inFlight = false
 
-    public convenience init(apiKey: String, environment: GatewayEnvironment, baseURL: URL, headerPrefix: String? = nil) {
-        self.init(
-            apiKey: apiKey,
+    /// - Parameters:
+    ///   - baseURL: The gateway URL, including any path prefix.
+    ///   - headerPrefix: Prefix of the two identification headers. Defaults to `X-Pay`.
+    public convenience init(environment: GatewayEnvironment, baseURL: URL, headerPrefix: String? = nil) throws {
+        try self.init(
             environment: environment,
             baseURL: baseURL,
             headerPrefix: headerPrefix,
@@ -26,14 +28,12 @@ public final class GatewayPaySDK {
     }
 
     /// Designated initialiser with the dependencies tests replace.
-    init(apiKey: String,
-         environment: GatewayEnvironment,
+    init(environment: GatewayEnvironment,
          baseURL: URL,
          headerPrefix: String?,
          session: URLSession,
-         canMakePayments: @escaping () -> Bool) {
+         canMakePayments: @escaping () -> Bool) throws {
         self.http = HTTPClient(
-            apiKey: apiKey,
             baseURL: baseURL,
             headerPrefix: headerPrefix ?? HTTPClient.defaultHeaderPrefix,
             session: session
@@ -46,13 +46,13 @@ public final class GatewayPaySDK {
         PKPaymentAuthorizationController.canMakePayments()
     }
 
-    /// Opens a merchant session, presents the Apple Pay sheet, and forwards the
+    /// Exchanges the clientSecret for a session, presents the Apple Pay sheet, and forwards the
     /// encrypted token to the gateway. Completion fires exactly once with either
     /// the PaymentResponse or a GatewayError. Check `response.status`: only
     /// AUTHORIZED and CAPTURED are successful payments.
     ///
     /// Only one payment can run at a time; a second call fails with `.paymentInProgress`.
-    public func authorize(_ request: PaymentRequest,
+    public func authorize(_ authorization: PaymentAuthorization,
                           completion: @escaping (Result<PaymentResponse, GatewayError>) -> Void) {
         guard beginFlow() else {
             completion(.failure(.paymentInProgress))
@@ -69,12 +69,12 @@ public final class GatewayPaySDK {
         }
         Task {
             do {
-                let session = try await http.openSession()
-                let apRequest = PaymentRequestBuilder.build(request: request, session: session)
+                let session = try await http.openSession(clientSecret: authorization.clientSecret)
+                let apRequest = PaymentRequestBuilder.build(session: session, authorization: authorization)
                 try await coordinator.present(
                     apRequest: apRequest,
-                    request: request,
                     session: session,
+                    idempotencyKey: authorization.idempotencyKey ?? UUID().uuidString,
                     completion: finish
                 )
             } catch let err as GatewayError {
