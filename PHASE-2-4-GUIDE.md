@@ -40,6 +40,13 @@ swift test
 
 ## Phase 2: Main fixes
 
+**Status: complete.** Each step landed on its own branch (`phase2/2.0-quick-fixes` through `phase2/2.5-transport`, then `phase2/docs`), stacked in order. T1-T13 are `Mitigated` in the threat model, each with the tests that cover it. Decisions made on the way:
+
+- `PENDING` fails the sheet and resolves with the `PENDING` response, as suggested below.
+- The web API is `preparePayment()` then `authorize()`, because Safari only opens the sheet directly inside a click.
+- A merchant server helper package, `@gateway/pay-server`, was added for intents and webhooks.
+- The mock also got CORS, a basic rate limit and a body size limit, so the Mock column in the gateway requirements is accurate.
+
 Work through the steps in order. Step 2.0 doesn't depend on the new payment model, so it comes first.
 
 ### Step 2.0: Quick fixes
@@ -191,7 +198,7 @@ The clean snapshot is already done, so this phase needs no history rewrite. It o
 ### Step 4.1: Tidy the code
 
 - Set one version number everywhere. Packages say `1.0.0`, and the iOS `X-Sdk-Version` header says `2.0.0`.
-- Remove unused code: `Retry.swift` unless Step 2.4 uses it, and `MerchantValidator.swift`.
+- `Retry.swift` is now used and `MerchantValidator.swift` was removed in Phase 2.
 - Remove the unused `NativeModule` import in `packages/pay-react-native/src/index.ts`.
 - Update the outdated `apps/example-ios/README.md` and `apps/example-rn/README.md`.
 

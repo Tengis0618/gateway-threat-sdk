@@ -2,6 +2,7 @@
 
 Threat model for Gateway Pay SDK, read alongside [ARCHITECTURE.md](ARCHITECTURE.md), which defines the components, boundaries (B1-B6) and invariants used here.
 
+- **Status:** Phase 2 mitigated T1-T13. T14 and T15 are handled in Phases 3 and 4.
 - **Method:** STRIDE applied to each trust boundary. Risk is likelihood × impact.
 - **Status values:** `Open` (not addressed), `Partial`, `Mitigated`, `Accepted`. All tests named here are planned unless marked otherwise.
 - **Review:** update this document whenever an endpoint, credential or data flow changes.

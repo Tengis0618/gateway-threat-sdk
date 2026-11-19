@@ -40,15 +40,18 @@ Currently failing: `pnpm lint`. ESLint 9 finds no flat config, because `packages
 
 ### Payment flow
 
-Each SDK runs the same three-step exchange against the gateway:
+Clients never hold an API key or set an amount:
 
-1. `POST /v1/session` returns a `MerchantSession` (`sessionToken`, `appleMerchantId`, networks, capabilities). The session supplies these Apple Pay request values; a merchant can override only `supportedNetworks`, through `PaymentRequest`.
-2. `POST /v1/validate-merchant`: **web only**, called from `onvalidatemerchant`. On iOS, PassKit handles validation with the entitlement's merchant ID.
-3. `POST /v1/payments` sends `{request, token, sessionToken}` and returns a `PaymentResponse`.
+1. The merchant server calls `POST /v1/payment-intents` with its secret key (`@gateway/pay-server`) and gets a single-use `clientSecret` bound to one origin and a fixed amount.
+2. The SDK exchanges it at `POST /v1/session` for a short-lived session token and the intent's amount (`MerchantSession.intent`).
+3. `POST /v1/validate-merchant` (**web only**; PassKit handles validation on iOS) and `POST /v1/payments` (body `{token}` only) use the session token.
+4. The gateway sends a signed webhook; merchants fulfil from that or `GET /v1/payments/:id`, never from the SDK's result.
 
-Entry points are `packages/pay-web/src/GatewayPay.ts` (`ApplePaySession`) and `packages/pay-ios/Sources/GatewayPaySDK/GatewayPaySDK.swift` → `ApplePay/ApplePayCoordinator.swift` (`PKPaymentAuthorizationController`).
+Web is two calls: `preparePayment({ clientSecret })` before the click, then `authorize(prepared)` from the click. `authorize()` must create the `ApplePaySession` before any `await` (Safari's user-gesture rule). Entry points are `packages/pay-web/src/GatewayPay.ts` and `packages/pay-ios/Sources/GatewayPaySDK/GatewayPaySDK.swift` → `ApplePay/ApplePayCoordinator.swift` → `ApplePay/PaymentSubmitter.swift`.
 
-No gateway host is built in. `baseUrl` (web, React Native) and `baseURL` (iOS) are required and include any path prefix such as `/sdk/applepay`. `headerPrefix` sets the prefix of the two identification headers (default `X-Pay`).
+No gateway host is built in. `baseUrl` (web, React Native, pay-server) and `baseURL` (iOS) are required, must be HTTPS (plain HTTP only for loopback), and include any path prefix such as `/sdk/applepay`. `headerPrefix` sets the prefix of the two identification headers (default `X-Pay`).
+
+`apps/mock-gateway` is the reference gateway for tests and local demos. `docs/security/` holds the threat model; each threat (T1-T15) names the tests that cover it, so update its status when you change a control.
 
 Example apps read gateway URLs, merchant IDs, bundle IDs and team IDs from git-ignored local config: `.env.local` (web and React Native JS) and `Secrets.xcconfig` (iOS and React Native native). Keep real values there, never in tracked files. `apps/example-rn/env.generated.ts` is generated from `.env.local`.
 
@@ -58,19 +61,24 @@ Example apps read gateway URLs, merchant IDs, bundle IDs and team IDs from git-i
 - `packages/pay-web`: depends on core and does not re-export it, so consumers import types from `@gateway/pay-core`.
 - `packages/pay-react-native`: a thin JS wrapper that re-exports core. It validates with core's schema, then delegates to the native module on iOS, so **its HTTP goes through Swift, not `HttpClient`**. On Android it only opens `webCheckoutUrl`. The bridge is `ios/GatewayPayModule.{swift,m}`, which depends on the `GatewayPaySDK` pod.
 - `packages/pay-ios` (`GatewayPaySDK`): a standalone native implementation that shares no code with core.
+- `packages/pay-server` (`@gateway/pay-server`): Node helpers for merchant servers: intents, payment lookups, webhook signing and verification.
+- `apps/mock-gateway`: Hono mock gateway, `testing` helpers (`inProcessFetch`, `dropResponseAfterCommit`) and a browser Apple Pay `simulator`. `apps/merchant-demo` is a small merchant server built on pay-server.
 
-**Any change to the API contract must be made in both TypeScript and Swift**: models, error codes and status mapping, headers and endpoints. They already differ: iOS maps HTTP 402 to `DECLINED` and sends an extra `X-Sdk-Version` header.
+**Any change to the API contract must be made in both TypeScript and Swift**: models, error codes and status mapping, validation, headers and endpoints. `fixtures/contract/cases.json` is run by both test suites (`contract.test.ts`, `ContractTests`), so add a case there with the change. The only intended difference: iOS sends an extra `X-Sdk-Version` header.
 
 ### Behaviours that aren't obvious from one file
 
-- Amounts are minor units in the SDK; `packages/pay-web/src/applepay/request.ts` converts them to decimal strings and maps network names to Apple's casing (`mastercard` → `masterCard`).
-- JS retries (`HttpClient.request`) apply only to `NetworkError` and `Timeout`, with 2 retries by default. `HttpClient.request` fixes the `Idempotency-Key` before the retry loop so every attempt sends the same key; keep it there, or a retried payment could be charged twice.
-- Swift has no active retries: `Networking/Retry.swift` is tested but never called from `HTTPClient`. `ApplePay/MerchantValidator.swift` is also unused.
-- `pay-react-native` jest maps `@gateway/pay-core` to its source, so those tests don't need core built. `pay-web` tests and `example-*` do resolve core's built output.
+- Amounts are integer minor units in the currency's ISO 4217 exponent (`formatMinorUnits` in core, `CurrencyFormat` in Swift); never divide by 100.
+- Both SDKs retry network errors and timeouts with the `Idempotency-Key` fixed before the retry loop (`HttpClient.request`, `HTTPClient.send`), so a retry can't charge twice. If every attempt loses its connection, they call `GET /v1/session/payment` before reporting a result. Keep both behaviours.
+- Gateway responses are validated before use (`validateResponse` with the schemas in core; `validate` methods in `Validation/ContractValidation.swift`). A payment for another intent, or a session from the other environment, fails closed.
+- Only `AUTHORIZED` and `CAPTURED` complete the Apple Pay sheet with success; `PENDING`, `DECLINED` and `FAILED` fail the sheet but still resolve with the response.
+- SDK source must not log or persist anything: `source-hygiene.test.ts` and `SourceHygieneTests` fail the build otherwise. Swift logs go through an injectable `LogSink` with status, method, path and request ID only.
+- `pay-react-native` jest maps `@gateway/pay-core` to its source, so those tests don't need core built. `pay-web` tests, the mock gateway and `example-*` resolve built output.
 - tsup builds use `tsconfig.tsup.json` because the regular `tsconfig.json` is composite.
 
 ## Conventions
 
+- Test credentials must not look like real provider keys (gitleaks flags `sk_live_…`); use values such as `fake-credential-…`. Run `gitleaks protect --staged --config .gitleaks.toml --redact` before committing.
 - TypeScript is strict with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. Pass optional fields with a conditional spread, `...(x !== undefined && { x })`, never as `undefined`.
 - `dist/` and `lib/` are git-ignored build outputs. Run `pnpm build` after a fresh install, because `pay-web` tests and the example apps use the built packages.
 - A full payment can't complete on `localhost` (the merchant session is bound to the verified domain) or on the iOS simulator (its token has empty `paymentData`). Use a verified domain or a real device to exercise those paths end to end.
