@@ -11,21 +11,20 @@ const toApplePayContactFields = (
     fields: ContactField[] | undefined,
 ): ApplePayJS.ApplePayContactField[] | undefined => fields?.map((f) => CONTACT_FIELD_MAP[f]);
 
-const APPLE_PAY_NETWORK_MAP: Record<string, string> = {
+// Keys are the SDK's PaymentNetwork values; values are Apple Pay JS network names.
+export const APPLE_PAY_NETWORK_MAP: Record<string, string> = {
     visa: "visa",
     mastercard: "masterCard",
     amex: "amex",
     discover: "discover",
-    jsc: "JCB",
+    interac: "interac",
+    jcb: "JCB",
     unionpay: "chinaUnionPay",
     mada: "mada",
     elo: "elo",
-    masterCard: "masterCard",
-    JCB: "JCB",
-    chinaunionPay: "chinaUnionPay"
 }
 
-const toApplePayNetwork = (network: string): string => APPLE_PAY_NETWORK_MAP[network] ?? network;
+export const toApplePayNetwork = (network: string): string => APPLE_PAY_NETWORK_MAP[network] ?? network;
 
 export function buildApplePayRequest (req: PaymentRequest, session: MerchantSession): ApplePayJS.ApplePayPaymentRequest {
     //const rawNetworks = req.supportedNetworks ?? session.supportedNetworks;

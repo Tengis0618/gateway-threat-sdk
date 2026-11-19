@@ -1,31 +1,5 @@
 import { GatewayPay, loadApplePaySDK } from "@gateway/pay-web";
 
-// ─── DIAGNOSTIC BLOCK — remove after verifying ─────────────────────────────
-const originalFetch = window.fetch.bind(window);
-window.fetch = async function loggingFetch(
-    input: RequestInfo | URL,
-    init?: RequestInit,
-): Promise<Response> {
-    const url =
-        typeof input === "string"
-            ? input
-            : input instanceof URL
-              ? input.toString()
-              : input.url;
-    console.log("[fetch →]", url, {
-        method: init?.method ?? "GET",
-    });
-    try {
-        const res = await originalFetch(input, init);
-        console.log("[fetch ←]", url, res.status, res.statusText);
-        return res;
-    } catch (err) {
-        console.error("[fetch ✗]", url, err);
-        throw err;
-    }
-};
-// ────────────────────────────────────────────────────────────────────────────
-
 const baseUrl = import.meta.env.VITE_GATEWAY_BASE_URL;
 if (!baseUrl) throw new Error("Set VITE_GATEWAY_BASE_URL in apps/example-web/.env.local");
 

@@ -58,6 +58,14 @@ export interface AuthorizeAppleParams {
 
 export type PaymentStatus = | "AUTHORIZED" | "CAPTURED" | "FAILED" | "DECLINED" | "PENDING";
 
+/**
+ * Whether the Apple Pay sheet may report success. PENDING is not success: the customer
+ * sees a failed sheet, and the merchant gets the PENDING response to show "processing".
+ */
+export function isSuccessfulPayment(status: PaymentStatus): boolean {
+    return status === "AUTHORIZED" || status === "CAPTURED";
+}
+
 export interface PaymentResponse {
     id: string;
     status: PaymentStatus;

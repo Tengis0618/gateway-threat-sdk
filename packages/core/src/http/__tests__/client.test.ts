@@ -367,4 +367,26 @@ describe("HttpClient", () => {
         await expect(promise).rejects.toMatchObject({ code: ErrorCode.InvalidApiKey });
         expect(fetchImpl).toHaveBeenCalledOnce();
     });
+
+    // Browsers throw "Illegal invocation" when fetch runs with `this` set to anything but
+    // the global object. This stand-in fetch does the same.
+    it("calls the global fetch with the global object as `this`", async () => {
+        vi.useRealTimers();
+        const original = globalThis.fetch;
+        const calls: unknown[] = [];
+        globalThis.fetch = function (this: unknown) {
+            calls.push(this);
+            if (this !== globalThis && this !== undefined) {
+                return Promise.reject(new TypeError("Illegal invocation"));
+            }
+            return Promise.resolve(jsonResponse({ ok: true }));
+        } as typeof fetch;
+        try {
+            const client = new HttpClient({ apiKey: "k", environment: "sandbox", baseUrl: BASE_URL, maxRetries: 0 });
+            await expect(client.request({ method: "POST", path: "/v1/session" })).resolves.toEqual({ ok: true });
+            expect(calls).toEqual([globalThis]);
+        } finally {
+            globalThis.fetch = original;
+        }
+    });
 });

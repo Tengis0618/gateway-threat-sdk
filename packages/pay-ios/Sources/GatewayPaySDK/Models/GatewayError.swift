@@ -12,6 +12,7 @@ public struct GatewayError: LocalizedError, CustomStringConvertible {
         case declined            = "DECLINED"
         case internalError       = "INTERNAL"
         case rateLimited         = "RATE_LIMITED"
+        case paymentInProgress   = "PAYMENT_IN_PROGRESS"
     }
 
     public let code: Code
@@ -48,6 +49,16 @@ public extension GatewayError {
         code: .userCancelled,
         message: "The user cancelled Apple Pay"
     )
+
+    static let paymentInProgress = GatewayError(
+        code: .paymentInProgress,
+        message: "A payment is already in progress"
+    )
+
+    /// A token Apple Pay handed back that can't be sent: empty, malformed or incomplete.
+    static func invalidToken(_ message: String) -> GatewayError {
+        GatewayError(code: .validationFailed, message: message)
+    }
 
     static func validation(_ message: String) -> GatewayError {
         GatewayError(code: .validationFailed, message: message)

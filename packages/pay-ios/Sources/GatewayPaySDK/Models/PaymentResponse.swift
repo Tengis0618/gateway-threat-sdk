@@ -1,4 +1,5 @@
 import Foundation
+import PassKit
 
 public enum PaymentStatus: String, Codable, Sendable {
     case authorized = "AUTHORIZED"
@@ -6,6 +7,20 @@ public enum PaymentStatus: String, Codable, Sendable {
     case failed     = "FAILED"
     case declined   = "DECLINED"
     case pending    = "PENDING"
+}
+
+public extension PaymentStatus {
+    /// Whether the Apple Pay sheet may report success. PENDING is not success: the customer
+    /// sees a failed sheet, and the merchant gets the PENDING response to show "processing".
+    var isSuccessful: Bool {
+        self == .authorized || self == .captured
+    }
+}
+
+extension PaymentStatus {
+    var sheetStatus: PKPaymentAuthorizationStatus {
+        isSuccessful ? .success : .failure
+    }
 }
 
 public struct PaymentResponse: Codable, Equatable, Sendable {

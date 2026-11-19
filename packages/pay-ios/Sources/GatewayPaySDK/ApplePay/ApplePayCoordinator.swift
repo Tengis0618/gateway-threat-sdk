@@ -47,8 +47,18 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
             completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
             return
         }
-        let token = ApplePayToken(payment: payment)
         let userCompletion = self.completion
+
+        // Fail closed: an empty or malformed token is never sent to the gateway.
+        let token: ApplePayToken
+        do {
+            token = try ApplePayToken(payment: payment)
+        } catch {
+            completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
+            userCompletion?(.failure(error as? GatewayError ?? .invalidToken("Apple Pay returned an unusable payment token")))
+            self.completion = nil
+            return
+        }
 
         Task {
             do {
@@ -58,7 +68,9 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
                     sessionToken: session.sessionToken
                 )
                 await MainActor.run {
-                    completion(PKPaymentAuthorizationResult(status: .success, errors: nil))
+                    // Only AUTHORIZED and CAPTURED show success; the response itself still goes
+                    // to the caller, so a DECLINED or PENDING payment is reported accurately.
+                    completion(PKPaymentAuthorizationResult(status: response.status.sheetStatus, errors: nil))
                     userCompletion?(.success(response))
                     self.completion = nil
                 }

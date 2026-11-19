@@ -8,7 +8,8 @@ export const ErrorCode = {
     UserCancelled: "USER_CANCELLED",
     Declined: "DECLINED",
     Internal: "INTERNAL",
-    RateLimited: "RATE_LIMITED"
+    RateLimited: "RATE_LIMITED",
+    PaymentInProgress: "PAYMENT_IN_PROGRESS"
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

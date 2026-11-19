@@ -30,7 +30,9 @@ export class HttpClient {
     constructor(private readonly opts: ClientOptions){
         if (!opts.baseUrl) throw GatewayError.validation("baseUrl is required");
         this.baseUrl = opts.baseUrl;
-        this.fetchImpl = opts.fetchImpl ?? fetch;
+        // Look fetch up on each call and invoke it on globalThis. Storing the bare function and
+        // calling it as this.fetchImpl() makes browsers throw "Illegal invocation".
+        this.fetchImpl = opts.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
     }
 
     async request<T>(req: RequestOptions): Promise<T> {

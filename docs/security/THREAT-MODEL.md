@@ -65,15 +65,15 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 | T1 | Amount or order tampering | AC1, AC2 | A1 | High | High | Critical | Mock, SDK | Open |
 | T2 | API key extracted from a client | AC1, AC2 | A3 | High | High | Critical | Mock, SDK | Open |
 | T3 | Fulfilment based on a client-reported result | AC1 | A1, A7 | High | High | High | Merchant, Mock | Open |
-| T4 | Sheet shows success for an unsuccessful payment | None (logic flaw) | A7 | Medium | High | High | SDK | Open |
-| T5 | Session token exposed through logs | AC2 | A3 | High | Medium | High | SDK | Open |
+| T4 | Sheet shows success for an unsuccessful payment | None (logic flaw) | A7 | Medium | High | High | SDK | Mitigated |
+| T5 | Session token exposed through logs | AC2 | A3 | High | Medium | High | SDK | Mitigated |
 | T6 | Credentials sent to the wrong host or over plain HTTP | AC2, AC3 | A3, A4 | Medium | High | High | SDK | Open |
 | T7 | SSRF or domain spoofing through merchant validation | AC1, AC4 | A5 | Medium | High | High | Mock, SDK | Open |
 | T8 | Token or session replay, and ambiguous results after a timeout | AC1, AC3 | A1, A4, A7 | Medium | High | High | Mock, SDK | Partial |
-| T9 | Failure details in iOS release logs | AC1 | A3, A6 | Medium | Medium | Medium | SDK | Open |
-| T10 | Malformed iOS token sent with silent defaults | None (logic flaw) | A4, A7 | Low | Medium | Medium | SDK | Open |
+| T9 | Failure details in iOS release logs | AC1 | A3, A6 | Medium | Medium | Medium | SDK | Mitigated |
+| T10 | Malformed iOS token sent with silent defaults | None (logic flaw) | A4, A7 | Low | Medium | Medium | SDK | Mitigated |
 | T11 | Gateway responses trusted without validation | AC3 | A7 | Low | High | Medium | SDK | Open |
-| T12 | Concurrent `authorize()` calls overwrite state | AC2 | A7 | Medium | Medium | Medium | SDK | Open |
+| T12 | Concurrent `authorize()` calls overwrite state | AC2 | A7 | Medium | Medium | Medium | SDK | Mitigated |
 | T13 | Weak or inconsistent validation across platforms | AC1 | A1, A7 | Medium | Medium | Medium | SDK, Mock | Open |
 | T14 | Dependency or script compromise | AC5 | A3, A8 | Medium | High | Medium | Repo | Open |
 | T15 | Confidential data exposed in the repository | AC6 | A2, A8 | Medium | High | High | Repo | Open |
@@ -104,12 +104,14 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Flaw:** an HTTP 200 with `status: "DECLINED"`, `"FAILED"` or `"PENDING"` still completes the Apple Pay sheet as a success on web (`GatewayPay.ts`) and iOS (`ApplePayCoordinator.swift`).
 - **Mitigation:** map payment status to the sheet result. Only `AUTHORIZED` and `CAPTURED` report success. The `PENDING` behaviour needs a decision: report it as failure in the sheet and surface it distinctly through the SDK result.
 - **Test:** `declined, failed and pending never show sheet success`, for TS and Swift.
+- **Done:** Step 2.0. Both SDKs show sheet success only for `AUTHORIZED` and `CAPTURED` (`isSuccessfulPayment`, `PaymentStatus.sheetStatus`). `PENDING` fails the sheet and resolves with the `PENDING` response. Tests: `GatewayPay.test.ts` ("completes the sheet with FAILURE…"), `PaymentStatusTests`.
 
 ### T5: Session token exposed through logs
 
 - **Attack:** `GatewayPay.ts` prints the full session response, including `sessionToken`, with `console.log` in every build. Page scripts and error-tracking tools can capture console output.
 - **Mitigation:** remove the logging and add a lint rule that bans `console.log` in SDK source.
 - **Test:** `no log output contains tokens or secrets`.
+- **Done:** Step 2.0 removed the session log. Test: "writes nothing to the console during a payment" in `GatewayPay.test.ts`. Step 2.3 adds a source-level check.
 
 ### T6: Credentials sent to the wrong host or over plain HTTP
 
@@ -137,12 +139,14 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Issue:** `HTTPClient.logFailure` writes headers and up to 1,000 bytes of the response body to the unified log with `privacy: .public`, in all build types. The Authorization header is redacted, but the other content isn't.
 - **Mitigation:** log only in debug builds, and exclude bodies and sensitive headers. Release builds log status, path and request ID.
 - **Test:** `release logging excludes body and sensitive headers`.
+- **Done:** Step 2.0. Failure logs carry status, method, path and request ID only, through an injectable sink. Tests: `HTTPClientLoggingTests`.
 
 ### T10: Malformed iOS token sent with silent defaults
 
 - **Issue:** `ApplePayToken(payment:)` uses empty strings and `.ec` when parsing fails, so an invalid token is still sent.
 - **Mitigation:** make the initializer throwing, and fail the payment locally.
 - **Test:** `malformed paymentData throws`; `empty paymentData throws`. The simulator produces empty tokens, so the demo flow needs a clear error for this.
+- **Done:** Step 2.0. `ApplePayToken(paymentData:paymentMethod:transactionIdentifier:)` throws on empty, malformed or incomplete data, and the coordinator fails the sheet. Tests: `TokenParsingTests`.
 
 ### T11: Gateway responses trusted without validation
 
@@ -155,6 +159,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Issue:** the iOS coordinator holds one pending request and completion. A second call replaces them, so the first caller may never get a result. The web SDK has no in-flight guard.
 - **Mitigation:** reject a second call while a flow is active, on all platforms.
 - **Test:** `second authorize during active flow is rejected`.
+- **Done:** Step 2.0. A second `authorize()` fails with `PAYMENT_IN_PROGRESS` on web and iOS until the first finishes. Tests: `GatewayPay.test.ts`, `InFlightTests`.
 
 ### T13: Weak or inconsistent validation across platforms
 

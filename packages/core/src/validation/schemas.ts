@@ -11,6 +11,8 @@ export const lineItemsSchema = z.object({
     type: z.enum(["final", "pending"]).optional()
 })
 
+export const contactFieldSchema = z.enum(["postalAddress", "name", "phoneNumber", "emailAddress"]);
+
 export const paymentRequestSchema = z.object({
     idempotencyKey: z.string().uuid().optional(),
     reference: z.string().min(1).max(64),
@@ -20,6 +22,8 @@ export const paymentRequestSchema = z.object({
     countryCode: z.string().length(2),
     supportedCountries: z.array(z.string().length(2)).optional(),
     supportedNetworks: z.array(z.enum(["visa", "mastercard", "amex", "discover", "interac", "jcb", "unionpay", "mada", "elo"])).optional(),
+    requiredBillingContactFields: z.array(contactFieldSchema).optional(),
+    requiredShippingContactFields: z.array(contactFieldSchema).optional(),
     metadata: z.record(z.string()).optional()
 })
 

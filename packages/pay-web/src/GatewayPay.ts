@@ -8,7 +8,8 @@ import {
     type PaymentResponse,
     type MerchantSession,
     type ApplePayMerchantSession,
-    ErrorCode
+    ErrorCode,
+    isSuccessfulPayment,
 } from "@gateway/pay-core";
 
 import { canMakeApplePayments } from "./applepay/canMakePayments";
@@ -25,6 +26,7 @@ export interface GatewayPayOptions {
 export class GatewayPay {
     private readonly http: HttpClient;
     private readonly domainName: string;
+    private active = false;
 
     constructor(private readonly opts: GatewayPayOptions) {
         this.http = new HttpClient({
@@ -45,6 +47,19 @@ export class GatewayPay {
     //once the merchant validation -> payment authorisation -> backend
     //processing flow complete
     async authorize(input: PaymentRequest): Promise<PaymentResponse> {
+        // One Apple Pay flow at a time: a second call would race the first for the sheet.
+        if (this.active) {
+            throw new GatewayError(ErrorCode.PaymentInProgress, "A payment is already in progress");
+        }
+        this.active = true;
+        try {
+            return await this.runAuthorization(input);
+        } finally {
+            this.active = false;
+        }
+    }
+
+    private async runAuthorization(input: PaymentRequest): Promise<PaymentResponse> {
         const request = validate(paymentRequestSchema, input) as PaymentRequest;
 
         if (!this.canMakePayments()) {
@@ -55,7 +70,6 @@ export class GatewayPay {
         const session = await this.http.request<MerchantSession> ({
             method: "POST", path: "/v1/session"
         });
-        console.log("[session response]", JSON.stringify(session, null, 2))
 
         const applePayRequest = buildApplePayRequest(request, session);
         const apSession = new window.ApplePaySession(14, applePayRequest);
@@ -100,7 +114,9 @@ export class GatewayPay {
                     });
 
                 apSession.completePayment({
-                    status: window.ApplePaySession.STATUS_SUCCESS
+                    status: isSuccessfulPayment(response.status)
+                        ? window.ApplePaySession.STATUS_SUCCESS
+                        : window.ApplePaySession.STATUS_FAILURE
                 });
 
                 resolve(response);

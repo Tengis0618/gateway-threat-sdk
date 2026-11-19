@@ -245,4 +245,104 @@ describe("GatewayPay (web)", () => {
             status: MockApplePaySession.STATUS_FAILURE,
         });
     });
+
+    // T4: an HTTP 200 that isn't a successful payment must never show sheet success.
+    it.each(["DECLINED", "FAILED", "PENDING"] as const)(
+        "completes the sheet with FAILURE but resolves the %s response",
+        async (status) => {
+            const body = { ...paymentResponse, status };
+            const fetchImpl = vi
+                .fn()
+                .mockResolvedValueOnce(jsonResponse(sessionBody))
+                .mockResolvedValueOnce(jsonResponse(merchantValidation))
+                .mockResolvedValueOnce(jsonResponse(body));
+            global.fetch = fetchImpl as unknown as typeof fetch;
+
+            const sdk = new GatewayPay({
+                apiKey: "k",
+                environment: "sandbox",
+                baseUrl: "https://gateway.example.com",
+                domainName: "shop.example",
+            });
+
+            const promise = sdk.authorize(minimalRequest);
+            await vi.waitFor(() => expect(currentSession).toBeDefined());
+            currentSession!.triggerValidateMerchant();
+            await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
+            currentSession!.triggerPaymentAuthorized();
+
+            await expect(promise).resolves.toEqual(body);
+            expect(currentSession!.completePayment).toHaveBeenCalledWith({
+                status: MockApplePaySession.STATUS_FAILURE,
+            });
+        },
+    );
+
+    // T12: a second authorize() while one is running must not replace the first.
+    it("rejects a second authorize() while one is in progress", async () => {
+        global.fetch = vi.fn().mockResolvedValueOnce(jsonResponse(sessionBody)) as unknown as typeof fetch;
+        const sdk = new GatewayPay({
+            apiKey: "k",
+            environment: "sandbox",
+            baseUrl: "https://gateway.example.com",
+            domainName: "shop.example",
+        });
+
+        const first = sdk.authorize(minimalRequest);
+        await expect(sdk.authorize(minimalRequest)).rejects.toMatchObject({
+            code: ErrorCode.PaymentInProgress,
+        });
+
+        await vi.waitFor(() => expect(currentSession).toBeDefined());
+        currentSession!.triggerCancel();
+        await expect(first).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
+    });
+
+    it("accepts a new authorize() after the previous one finished", async () => {
+        global.fetch = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(sessionBody))) as unknown as typeof fetch;
+        const sdk = new GatewayPay({
+            apiKey: "k",
+            environment: "sandbox",
+            baseUrl: "https://gateway.example.com",
+            domainName: "shop.example",
+        });
+
+        const first = sdk.authorize(minimalRequest);
+        await vi.waitFor(() => expect(currentSession).toBeDefined());
+        currentSession!.triggerCancel();
+        await expect(first).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
+
+        currentSession = undefined;
+        const second = sdk.authorize(minimalRequest);
+        await vi.waitFor(() => expect(currentSession).toBeDefined());
+        currentSession!.triggerCancel();
+        await expect(second).rejects.toMatchObject({ code: ErrorCode.UserCancelled });
+    });
+
+    // T5: nothing the SDK handles may reach the console.
+    it("writes nothing to the console during a payment", async () => {
+        const spies = (["log", "info", "debug", "warn", "error"] as const).map((m) =>
+            vi.spyOn(console, m).mockImplementation(() => {}),
+        );
+        global.fetch = vi
+            .fn()
+            .mockResolvedValueOnce(jsonResponse(sessionBody))
+            .mockResolvedValueOnce(jsonResponse(merchantValidation))
+            .mockResolvedValueOnce(jsonResponse(paymentResponse)) as unknown as typeof fetch;
+        const sdk = new GatewayPay({
+            apiKey: "k",
+            environment: "sandbox",
+            baseUrl: "https://gateway.example.com",
+            domainName: "shop.example",
+        });
+
+        const promise = sdk.authorize(minimalRequest);
+        await vi.waitFor(() => expect(currentSession).toBeDefined());
+        currentSession!.triggerValidateMerchant();
+        await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
+        currentSession!.triggerPaymentAuthorized();
+        await promise;
+
+        for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    });
 });

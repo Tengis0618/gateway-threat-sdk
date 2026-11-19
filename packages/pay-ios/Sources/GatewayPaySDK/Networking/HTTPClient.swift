@@ -7,17 +7,20 @@ final class HTTPClient {
     private let baseURL: URL
     private let headerPrefix: String
     private let session: URLSession
+    private let log: LogSink
     private let decoder = JSONDecoder.gateway
     private let encoder = JSONEncoder.gateway
 
     init(apiKey: String,
          baseURL: URL,
          headerPrefix: String = HTTPClient.defaultHeaderPrefix,
-         session: URLSession = .shared) {
+         session: URLSession = .shared,
+         log: @escaping LogSink = Logger.networkSink) {
         self.apiKey = apiKey
         self.baseURL = baseURL
         self.headerPrefix = headerPrefix
         self.session = session
+        self.log = log
     }
 
     func openSession() async throws -> MerchantSession {
@@ -86,7 +89,8 @@ final class HTTPClient {
         do {
             return try decoder.decode(R.self, from: data)
         } catch {
-            Logger.net.error("decode failed \(req.url?.absoluteString ?? "-", privacy: .public): \(String(describing: error), privacy: .public)")
+            // The decoding error can quote response values, so only the location is logged.
+            log("decode failed \(Self.describe(req)) HTTP \(http.statusCode)")
             throw GatewayError(
                 code: .internalError,
                 message: "Failed to decode response",
@@ -96,27 +100,13 @@ final class HTTPClient {
         }
     }
 
+    /// Logs a failed response without headers or body, which can carry tokens or personal data.
     private func logFailure(request: URLRequest, response: HTTPURLResponse, body: Data) {
+        let requestId = response.value(forHTTPHeaderField: "X-Request-Id") ?? "-"
+        log("HTTP \(response.statusCode) \(Self.describe(request)) request_id=\(requestId)")
+    }
 
-        var sent = request.allHTTPHeaderFields ?? [:]
-
-        if let auth = sent["Authorization"] { sent["Authorization"] = Logger.redact(auth) }
-
-        let received = response.allHeaderFields.map { "\($0.key): \($0.value)" }.sorted()
-
-        let text = String(data: body.prefix(1000), encoding: .utf8) ?? "<\(body.count) bytes>"
-
-        Logger.net.error("""
-
-            HTTP \(response.statusCode, privacy: .public) \(request.httpMethod ?? "-", privacy: .public) \(request.url?.absoluteString ?? "-", privacy: .public)
-
-            sent: \(String(describing: sent), privacy: .public)
-
-            received: \(received.joined(separator: " | "), privacy: .public)
-
-            body: \(text, privacy: .public)
-
-            """)
-
+    private static func describe(_ request: URLRequest) -> String {
+        "\(request.httpMethod ?? "-") \(request.url?.path ?? "-")"
     }
 }

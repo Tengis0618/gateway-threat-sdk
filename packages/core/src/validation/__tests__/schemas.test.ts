@@ -168,4 +168,24 @@ describe("paymentRequestSchema", () => {
             expect(paths).toContain("total.amount");
         }
     });
+
+    // validate() strips unknown keys, so a missing schema entry silently drops the field.
+    it("keeps requested billing and shipping contact fields", () => {
+        const parsed = paymentRequestSchema.safeParse({
+            ...minimal,
+            requiredBillingContactFields: ["postalAddress", "name"],
+            requiredShippingContactFields: ["emailAddress", "phoneNumber"],
+        });
+        expect(parsed.success).toBe(true);
+        if (parsed.success) {
+            expect(parsed.data.requiredBillingContactFields).toEqual(["postalAddress", "name"]);
+            expect(parsed.data.requiredShippingContactFields).toEqual(["emailAddress", "phoneNumber"]);
+        }
+    });
+
+    it("rejects unknown contact fields", () => {
+        expect(
+            paymentRequestSchema.safeParse({ ...minimal, requiredBillingContactFields: ["ssn"] }).success,
+        ).toBe(false);
+    });
 });
