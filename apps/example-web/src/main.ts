@@ -66,13 +66,17 @@ if (!pay.canMakePayments()) {
         btn.setAttribute("locale", "en-US");
     }
 
-    async function refresh() {
+    /** Prepares the next payment. After a payment, the result stays on screen above the new prompt. */
+    async function refresh(afterPayment = false) {
         current = undefined;
+        const show = (text: string) => {
+            out.textContent = afterPayment ? `${out.textContent}\n\n${text}` : text;
+        };
         try {
             current = await checkout();
-            out.textContent = `Ready to pay ${formatTotal(current.payment)}.`;
+            show(`Ready to pay ${formatTotal(current.payment)}.`);
         } catch (err) {
-            out.textContent = `Could not start checkout: ${err instanceof Error ? err.message : String(err)}`;
+            show(`Could not start checkout: ${err instanceof Error ? err.message : String(err)}`);
         }
     }
 
@@ -85,11 +89,11 @@ if (!pay.canMakePayments()) {
                 out.textContent = `SDK result (for display only):\n${JSON.stringify(response, null, 2)}`;
                 const order = await confirmedOrder(intentId);
                 out.textContent += `\n\nMerchant server (from the signed webhook):\n${JSON.stringify(order, null, 2)}`;
-                await refresh();
+                await refresh(true);
             },
             async (err: unknown) => {
                 out.textContent = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-                await refresh();
+                await refresh(true);
             },
         );
     });
