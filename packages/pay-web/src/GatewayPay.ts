@@ -1,7 +1,11 @@
 import {
     HttpClient,
     authorizeOptionsSchema,
+    merchantSessionSchema,
+    merchantValidationSchema,
+    paymentResponseSchema,
     validate,
+    validateResponse,
     GatewayError,
     ErrorCode,
     isSuccessfulPayment,
@@ -96,11 +100,19 @@ export class GatewayPay {
      */
     async preparePayment(input: AuthorizeOptions): Promise<PreparedPayment> {
         const options = validate(authorizeOptionsSchema, input) as AuthorizeOptions;
-        const session = await this.http.request<MerchantSession>({
+        const raw = await this.http.request<unknown>({
             method: "POST",
             path: "/v1/session",
             credential: options.clientSecret,
         });
+        const session = validateResponse(merchantSessionSchema, raw, "session") as MerchantSession;
+        // A sandbox SDK talking to a production gateway (or the reverse) is a configuration error.
+        if (session.environment !== this.opts.environment) {
+            throw new GatewayError(
+                ErrorCode.ValidationFailed,
+                `The gateway is a ${session.environment} gateway, but the SDK is configured for ${this.opts.environment}`,
+            );
+        }
         return new PreparedPayment(session, options);
     }
 
@@ -144,7 +156,7 @@ export class GatewayPay {
             apSession.onvalidatemerchant = (event: ApplePayJS.ApplePayValidateMerchantEvent) => {
                 (async () => {
                     try {
-                        const validation = await this.http.request<ApplePayMerchantSession>({
+                        const raw = await this.http.request<unknown>({
                             method: "POST",
                             path: "/v1/validate-merchant",
                             credential: session.sessionToken,
@@ -154,6 +166,7 @@ export class GatewayPay {
                                 displayName: session.displayName,
                             },
                         });
+                        const validation = validateResponse(merchantValidationSchema, raw, "merchant session") as ApplePayMerchantSession;
                         apSession.completeMerchantValidation(JSON.parse(validation.merchantSession));
                     } catch (err) {
                         apSession.abort();
@@ -165,13 +178,18 @@ export class GatewayPay {
             apSession.onpaymentauthorized = (event: ApplePayJS.ApplePayPaymentAuthorizedEvent) => {
                 (async () => {
                     try {
-                        const response = await this.http.request<PaymentResponse>({
+                        const raw = await this.http.request<unknown>({
                             method: "POST",
                             path: "/v1/payments",
                             credential: session.sessionToken,
                             body: { token: event.payment.token },
                             idempotencyKey,
                         });
+                        const response = validateResponse(paymentResponseSchema, raw, "payment") as PaymentResponse;
+                        // A payment for another intent is never reported as this one.
+                        if (response.intentId !== session.intent.id) {
+                            throw new GatewayError(ErrorCode.Internal, "The gateway returned a payment for a different intent");
+                        }
 
                         apSession.completePayment({
                             status: isSuccessfulPayment(response.status)

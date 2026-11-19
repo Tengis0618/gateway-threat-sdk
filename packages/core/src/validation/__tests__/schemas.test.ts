@@ -153,3 +153,32 @@ describe("authorizeOptionsSchema", () => {
         expect(authorizeOptionsSchema.safeParse({ ...minimal, requiredBillingContactFields: ["ssn"] }).success).toBe(false);
     });
 });
+
+describe("paymentIntentRequestSchema limits", () => {
+    const base = { reference: "R", total: { currency: "USD", amount: 1000 }, countryCode: "US", origin: "https://shop.example" };
+
+    it("requires line items to add up to the total", () => {
+        expect(paymentIntentRequestSchema.safeParse({ ...base, lineItems: [{ label: "A", amount: 600 }, { label: "B", amount: 400 }] }).success).toBe(true);
+        const parsed = paymentIntentRequestSchema.safeParse({ ...base, lineItems: [{ label: "A", amount: 1 }] });
+        expect(parsed.success).toBe(false);
+        if (!parsed.success) expect(parsed.error.errors[0]!.path).toEqual(["lineItems"]);
+    });
+
+    it("limits metadata keys and sizes", () => {
+        const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, "v"]));
+        expect(paymentIntentRequestSchema.safeParse({ ...base, metadata: many }).success).toBe(false);
+        expect(paymentIntentRequestSchema.safeParse({ ...base, metadata: { ["k".repeat(41)]: "v" } }).success).toBe(false);
+        expect(paymentIntentRequestSchema.safeParse({ ...base, metadata: { k: "v".repeat(501) } }).success).toBe(false);
+        expect(paymentIntentRequestSchema.safeParse({ ...base, metadata: { orderId: "42" } }).success).toBe(true);
+    });
+
+    it("limits the number of line items", () => {
+        const items = Array.from({ length: 51 }, () => ({ label: "x", amount: 0 }));
+        expect(paymentIntentRequestSchema.safeParse({ ...base, total: { currency: "USD", amount: 0 }, lineItems: items }).success).toBe(false);
+    });
+
+    it("requires upper-case ISO codes", () => {
+        expect(paymentIntentRequestSchema.safeParse({ ...base, countryCode: "us" }).success).toBe(false);
+        expect(paymentIntentRequestSchema.safeParse({ ...base, total: { currency: "usd", amount: 1 } }).success).toBe(false);
+    });
+});

@@ -10,6 +10,7 @@ public final class GatewayPaySDK {
     private let http: HTTPClient
     private let coordinator: ApplePayCoordinator
     private let canMakePaymentsCheck: () -> Bool
+    private let environment: GatewayEnvironment
 
     private let lock = NSLock()
     private var inFlight = false
@@ -40,6 +41,7 @@ public final class GatewayPaySDK {
         )
         self.coordinator = ApplePayCoordinator(http: http)
         self.canMakePaymentsCheck = canMakePayments
+        self.environment = environment
     }
 
     public static func canMakePayments() -> Bool {
@@ -63,6 +65,15 @@ public final class GatewayPaySDK {
             completion(result)
         }
 
+        do {
+            try authorization.validate()
+        } catch let error as GatewayError {
+            finish(.failure(error))
+            return
+        } catch {
+            finish(.failure(.validation("Invalid payment authorization")))
+            return
+        }
         guard canMakePaymentsCheck() else {
             finish(.failure(.applePayUnavailable))
             return
@@ -70,6 +81,7 @@ public final class GatewayPaySDK {
         Task {
             do {
                 let session = try await http.openSession(clientSecret: authorization.clientSecret)
+                try session.validate(expecting: environment)
                 let apRequest = PaymentRequestBuilder.build(session: session, authorization: authorization)
                 try await coordinator.present(
                     apRequest: apRequest,

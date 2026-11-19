@@ -17,17 +17,18 @@ enum PaymentRequestBuilder {
             r.supportedCountries = Set(countries)
         }
 
-        // Apple Pay wants major-unit decimals; the intent carries minor units, so divide by 100.
+        // Apple Pay wants major-unit decimals; the intent carries minor units in the currency's exponent.
+        let currency = intent.total.currency
         let totalItem = PKPaymentSummaryItem(
             label: session.displayName,
-            amount: NSDecimalNumber(value: Double(intent.total.amount) / 100.0),
+            amount: CurrencyFormat.decimal(minorUnits: intent.total.amount, currency: currency),
             type: .final
         )
 
         var items: [PKPaymentSummaryItem] = intent.lineItems?.map { line in
             PKPaymentSummaryItem(
                 label: line.label,
-                amount: NSDecimalNumber(value: Double(line.amount) / 100.0),
+                amount: CurrencyFormat.decimal(minorUnits: line.amount, currency: currency),
                 type: line.type == .pending ? .pending : .final
             )
         } ?? []

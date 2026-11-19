@@ -72,9 +72,9 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 | T8 | Token or session replay, and ambiguous results after a timeout | AC1, AC3 | A1, A4, A7 | Medium | High | High | Mock, SDK | Partial |
 | T9 | Failure details in iOS release logs | AC1 | A3, A6 | Medium | Medium | Medium | SDK | Mitigated |
 | T10 | Malformed iOS token sent with silent defaults | None (logic flaw) | A4, A7 | Low | Medium | Medium | SDK | Mitigated |
-| T11 | Gateway responses trusted without validation | AC3 | A7 | Low | High | Medium | SDK | Open |
+| T11 | Gateway responses trusted without validation | AC3 | A7 | Low | High | Medium | SDK | Mitigated |
 | T12 | Concurrent `authorize()` calls overwrite state | AC2 | A7 | Medium | Medium | Medium | SDK | Mitigated |
-| T13 | Weak or inconsistent validation across platforms | AC1 | A1, A7 | Medium | Medium | Medium | SDK, Mock | Open |
+| T13 | Weak or inconsistent validation across platforms | AC1 | A1, A7 | Medium | Medium | Medium | SDK, Mock | Mitigated |
 | T14 | Dependency or script compromise | AC5 | A3, A8 | Medium | High | Medium | Repo | Open |
 | T15 | Confidential data exposed in the repository | AC6 | A2, A8 | Medium | High | High | Repo | Open |
 
@@ -156,6 +156,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Issue:** TypeScript responses are cast with `as T`, and `environment` and `expiresAt` are ignored. A mismatched or malformed response could produce the wrong result.
 - **Mitigation:** add zod response schemas in core and Decodable checks in Swift. Reject an expired session or environment mismatch. Treat a parse failure as a failure.
 - **Test:** `malformed response fails closed`; `environment mismatch rejected`; `expired session rejected`.
+- **Done:** Step 2.2. The web SDK checks every response with zod schemas (`merchantSessionSchema`, `paymentResponseSchema`, `merchantValidationSchema`) and Swift with matching `validate` methods. Both reject the wrong environment and a payment for another intent, and fail the sheet. Tests: `GatewayPay.test.ts` ("response validation"), `ContractTests`.
 
 ### T12: Concurrent `authorize()` calls overwrite state
 
@@ -169,6 +170,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Issue:** the Swift SDK has no equivalent to core's request validation. `metadata` has no size limit, line items aren't checked against the total, the web SDK divides every amount by 100 regardless of currency, and the network map has a `jsc` typo for `jcb`.
 - **Mitigation:** tighten the schemas, add Swift validation, add a currency exponent table, and share JSON contract fixtures between both test suites. The gateway validates again.
 - **Test:** `TS and Swift pass the shared contract fixtures`; property-based tests for amount conversion.
+- **Done:** Step 2.2. Swift now validates client input too. Shared limits: metadata (20 keys, 40-character keys, 500-character values), 50 line items that must add up to the total, credential format, and upper-case ISO codes. A currency exponent table replaces the fixed `/ 100` in both SDKs. `fixtures/contract/cases.json` is run by `contract.test.ts` and `ContractTests`. The mock revalidates and limits bodies to 64 KB.
 
 ### T14: Dependency or script compromise
 

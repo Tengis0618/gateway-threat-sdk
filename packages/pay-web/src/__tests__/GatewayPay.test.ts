@@ -310,4 +310,55 @@ describe("GatewayPay (web)", () => {
     it("exports PreparedPayment for type checks", () => {
         expect(typeof PreparedPayment).toBe("function");
     });
+
+    // T11: responses that don't match the contract fail closed.
+    describe("response validation", () => {
+        it("rejects a malformed session", async () => {
+            const { intent: _intent, ...noIntent } = sessionBody;
+            await expect(sdkWith(replies([noIntent])).preparePayment({ clientSecret })).rejects.toMatchObject({
+                code: ErrorCode.Internal,
+            });
+        });
+
+        it("rejects a session from a gateway in the other environment", async () => {
+            const prod = { ...sessionBody, environment: "production" };
+            await expect(sdkWith(replies([prod])).preparePayment({ clientSecret })).rejects.toMatchObject({
+                code: ErrorCode.ValidationFailed,
+            });
+        });
+
+        it("fails the sheet on a malformed payment response", async () => {
+            const sdk = sdkWith(replies([sessionBody], [merchantValidation], [{ ...paymentResponse, status: "MAYBE" }]));
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            await authorizeThroughSheet();
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.Internal });
+            expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_FAILURE });
+        });
+
+        it("fails the sheet when the payment belongs to another intent", async () => {
+            const sdk = sdkWith(replies([sessionBody], [merchantValidation], [{ ...paymentResponse, intentId: "pi_other" }]));
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            await authorizeThroughSheet();
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.Internal });
+            expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_FAILURE });
+        });
+
+        it("aborts on a malformed merchant validation response", async () => {
+            const sdk = sdkWith(replies([sessionBody], [{ merchantSession: "" }]));
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            currentSession!.triggerValidateMerchant();
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.Internal });
+            expect(currentSession!.abort).toHaveBeenCalled();
+        });
+    });
+
+    it("formats amounts with the currency's own decimal places", async () => {
+        const jpy = { ...sessionBody, intent: { ...sessionBody.intent, total: { currency: "JPY", amount: 500 }, lineItems: [{ label: "Tea", amount: 500 }] } };
+        const sdk = sdkWith(replies([jpy]));
+        const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+        expect(currentSession!.request.total.amount).toBe("500");
+        expect(currentSession!.request.lineItems![0]!.amount).toBe("500");
+        currentSession!.triggerCancel();
+        await promise.catch(() => {});
+    });
 });

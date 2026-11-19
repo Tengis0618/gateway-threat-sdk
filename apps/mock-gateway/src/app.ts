@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import {
     paymentIntentRequestSchema,
     type CreatedPaymentIntent,
@@ -115,6 +116,12 @@ export function createMockGateway(options: MockGatewayOptions) {
         await next();
         c.header("X-Request-Id", requestId);
     });
+
+    // G8: bound request size before anything parses it.
+    app.use("*", bodyLimit({
+        maxSize: 64 * 1024,
+        onError: (c) => fail(c as Context<Env>, 413, "PAYLOAD_TOO_LARGE", "Request body is larger than 64 KB"),
+    }));
 
     app.onError((err, c) => {
         console.error(`[mock-gateway] ${c.req.method} ${c.req.path} failed:`, err.message);

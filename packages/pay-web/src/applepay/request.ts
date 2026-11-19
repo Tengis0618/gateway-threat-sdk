@@ -1,4 +1,4 @@
-import { type AuthorizeOptions, type MerchantSession, type ContactField, GatewayError, ErrorCode } from "@gateway/pay-core";
+import { type AuthorizeOptions, type MerchantSession, type ContactField, GatewayError, ErrorCode, formatMinorUnits } from "@gateway/pay-core";
 
 const CONTACT_FIELD_MAP: Record<ContactField, ApplePayJS.ApplePayContactField> = {
     postalAddress: "postalAddress",
@@ -47,13 +47,13 @@ export function buildApplePayRequest(session: MerchantSession, options: Authoriz
         ...(options.supportedCountries !== undefined && { supportedCountries: options.supportedCountries }),
         total: {
             label: session.displayName,
-            amount: (intent.total.amount / 100).toFixed(2),
+            amount: formatMinorUnits(intent.total.amount, intent.total.currency),
             type: "final",
         },
         ...(intent.lineItems !== undefined && {
             lineItems: intent.lineItems.map((li) => ({
                 label: li.label,
-                amount: (li.amount / 100).toFixed(2),
+                amount: formatMinorUnits(li.amount, intent.total.currency),
                 type: li.type ?? "final",
             })),
         }),

@@ -18,6 +18,7 @@ struct PaymentSubmitter {
                 sessionToken: session.sessionToken,
                 idempotencyKey: idempotencyKey
             )
+            try response.validate(intentId: session.intent.id)
             // Only AUTHORIZED and CAPTURED show success; the response itself still goes to the
             // caller, so a DECLINED or PENDING payment is reported accurately.
             return Outcome(sheetStatus: response.status.sheetStatus, result: .success(response))

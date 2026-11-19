@@ -169,4 +169,25 @@ describe("payments", () => {
         const res = await t.browser(`${BASE_URL}/v1/session`, { method: "POST" });
         expect(res.headers.get("X-Request-Id")).toMatch(/^req_/);
     });
+
+    // G8: oversized bodies are refused before parsing.
+    it("refuses a request body over 64 KB", async () => {
+        const t = setup();
+        const res = await t.call("/v1/payment-intents", {
+            credential: t.merchant.secretKey,
+            body: { reference: "R", total: { currency: "USD", amount: 1 }, countryCode: "US", origin: SHOP_ORIGIN, description: "x".repeat(70_000) },
+        });
+        expect(res.status).toBe(413);
+    });
+
+    // G7: the gateway validates again, whatever the SDK checked.
+    it("rejects an intent whose line items don't add up to the total", async () => {
+        const t = setup();
+        const res = await t.call("/v1/payment-intents", {
+            credential: t.merchant.secretKey,
+            body: { reference: "R", total: { currency: "USD", amount: 1000 }, lineItems: [{ label: "A", amount: 1 }], countryCode: "US", origin: SHOP_ORIGIN },
+        });
+        expect(res.status).toBe(422);
+        expect(String(res.body.message)).toContain("add up");
+    });
 });
