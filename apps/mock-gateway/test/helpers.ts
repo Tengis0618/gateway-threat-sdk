@@ -18,17 +18,22 @@ export function setup(overrides: Partial<MockGatewayOptions> = {}) {
     const browser = inProcessFetch(gateway, { origin: SHOP_ORIGIN });
 
     /** Sends a request the way a client could, with any credential and body. */
-    async function call(path: string, init: { method?: string; credential?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+    async function call(path: string, init: { method?: string; credential?: string; body?: unknown; headers?: Record<string, string>; idempotencyKey?: string | null } = {}) {
+        // Payments require an Idempotency-Key; pass null to leave it out.
+        const key = init.idempotencyKey === undefined
+            ? (path === "/v1/payments" ? crypto.randomUUID() : undefined)
+            : init.idempotencyKey ?? undefined;
         const res = await browser(`${BASE_URL}${path}`, {
             method: init.method ?? "POST",
             headers: {
                 "Content-Type": "application/json",
+                ...(key !== undefined && { "Idempotency-Key": key }),
                 ...(init.credential !== undefined && { Authorization: `Bearer ${init.credential}` }),
                 ...init.headers,
             },
             ...(init.body !== undefined && { body: JSON.stringify(init.body) }),
         });
-        return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+        return { status: res.status, body: (await res.json()) as Record<string, unknown>, headers: res.headers };
     }
 
     async function createIntent(amount = 4999, currency = "USD") {

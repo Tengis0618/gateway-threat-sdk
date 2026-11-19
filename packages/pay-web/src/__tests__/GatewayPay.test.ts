@@ -403,4 +403,50 @@ describe("GatewayPay (web)", () => {
             expect(fetchImpl).toHaveBeenCalledTimes(2);
         });
     });
+
+    // T8: a payment whose response was lost resolves to the real result, not a guess.
+    describe("lost connections", () => {
+        const lost = () => Promise.reject(new TypeError("connection lost"));
+
+        function scripted(steps: Array<() => Promise<Response>>) {
+            const queue = [...steps];
+            return vi.fn(() => (queue.shift() ?? (() => Promise.reject(new Error("unexpected request"))))());
+        }
+        const ok = (body: unknown, status = 200) => () => Promise.resolve(jsonResponse(body, status));
+
+        it("uses the gateway's record when every attempt lost its response", async () => {
+            const fetchImpl = scripted([ok(sessionBody), ok(merchantValidation), lost, lost, lost, ok(paymentResponse)]);
+            const sdk = sdkWith(fetchImpl);
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            await authorizeThroughSheet();
+
+            await expect(promise).resolves.toEqual(paymentResponse);
+            const last = fetchImpl.mock.calls.at(-1) as unknown as [string, RequestInit];
+            expect(new URL(last[0]).pathname).toBe("/v1/session/payment");
+            expect(last[1].method).toBe("GET");
+
+            // Every payment attempt carried the same key.
+            const keys = fetchImpl.mock.calls.slice(2, 5).map((c) => headersOf(c as unknown[])["Idempotency-Key"]);
+            expect(new Set(keys).size).toBe(1);
+        }, 10_000);
+
+        it("reports the original error when the gateway has no payment", async () => {
+            const fetchImpl = scripted([ok(sessionBody), ok(merchantValidation), lost, lost, lost, ok({ message: "none" }, 404)]);
+            const sdk = sdkWith(fetchImpl);
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            await authorizeThroughSheet();
+
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.NetworkError });
+            expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_FAILURE });
+        }, 10_000);
+
+        it("reports an unknown outcome when the lookup also fails", async () => {
+            const fetchImpl = scripted([ok(sessionBody), ok(merchantValidation), lost, lost, lost, lost, lost, lost]);
+            const sdk = sdkWith(fetchImpl);
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            await authorizeThroughSheet();
+
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.StatusUnknown });
+        }, 15_000);
+    });
 });

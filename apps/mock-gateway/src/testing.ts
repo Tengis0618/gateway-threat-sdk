@@ -18,5 +18,33 @@ export function inProcessFetch(gateway: MockGateway, options: InProcessFetchOpti
     }) as typeof fetch;
 }
 
+export interface FaultOptions {
+    /** Which requests to break. */
+    match: (url: URL, init: RequestInit | undefined) => boolean;
+    /** How many matching requests to break. Defaults to 1. */
+    times?: number;
+}
+
+/**
+ * Lets the gateway process a matching request, then loses the response, as when a connection
+ * drops after the payment was committed. Used to test that retries and status lookups resolve
+ * to the real result instead of paying twice.
+ */
+export function dropResponseAfterCommit(inner: typeof fetch, options: FaultOptions): typeof fetch & { dropped: number } {
+    let remaining = options.times ?? 1;
+    const wrapped = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : String(input));
+        const response = await inner(input, init);
+        if (remaining > 0 && options.match(url, init)) {
+            remaining -= 1;
+            wrapped.dropped += 1;
+            throw new TypeError("Network connection lost after the request was sent");
+        }
+        return response;
+    }) as typeof fetch & { dropped: number };
+    wrapped.dropped = 0;
+    return wrapped;
+}
+
 export { createMockToken, type MockOutcome } from "./tokens";
 export { createTestMerchant } from "./config";

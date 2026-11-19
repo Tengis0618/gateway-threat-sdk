@@ -14,6 +14,7 @@ public struct GatewayError: LocalizedError, CustomStringConvertible {
         case rateLimited         = "RATE_LIMITED"
         case paymentInProgress   = "PAYMENT_IN_PROGRESS"
         case conflict            = "CONFLICT"
+        case paymentStatusUnknown = "PAYMENT_STATUS_UNKNOWN"
     }
 
     public let code: Code
@@ -50,6 +51,14 @@ public extension GatewayError {
         code: .userCancelled,
         message: "The user cancelled Apple Pay"
     )
+
+    static func statusUnknown(_ cause: Error) -> GatewayError {
+        GatewayError(
+            code: .paymentStatusUnknown,
+            message: "The payment's outcome is unknown. Check the order status with your server before retrying.",
+            underlying: cause
+        )
+    }
 
     static let sessionExpired = GatewayError(
         code: .sessionExpired,

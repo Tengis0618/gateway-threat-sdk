@@ -193,13 +193,7 @@ export class GatewayPay {
                         if (this.isExpired(session)) {
                             throw new GatewayError(ErrorCode.SessionExpired, "The payment session expired; start again");
                         }
-                        const raw = await this.http.request<unknown>({
-                            method: "POST",
-                            path: "/v1/payments",
-                            credential: session.sessionToken,
-                            body: { token: event.payment.token },
-                            idempotencyKey,
-                        });
+                        const raw = await this.submitPayment(session, event.payment.token, idempotencyKey);
                         const response = validateResponse(paymentResponseSchema, raw, "payment") as PaymentResponse;
                         // A payment for another intent is never reported as this one.
                         if (response.intentId !== session.intent.id) {
@@ -225,5 +219,42 @@ export class GatewayPay {
 
             apSession.begin();
         });
+    }
+
+    /**
+     * Sends the token once, with one Idempotency-Key across retries. If every attempt loses its
+     * connection, the payment may still have been made, so ask the gateway before reporting a result.
+     */
+    private async submitPayment(session: MerchantSession, token: unknown, idempotencyKey: string): Promise<unknown> {
+        try {
+            return await this.http.request<unknown>({
+                method: "POST",
+                path: "/v1/payments",
+                credential: session.sessionToken,
+                body: { token },
+                idempotencyKey,
+            });
+        } catch (err) {
+            const lostConnection =
+                err instanceof GatewayError && (err.code === ErrorCode.NetworkError || err.code === ErrorCode.Timeout);
+            if (!lostConnection) throw err;
+            try {
+                return await this.http.request<unknown>({
+                    method: "GET",
+                    path: "/v1/session/payment",
+                    credential: session.sessionToken,
+                });
+            } catch (lookupErr) {
+                // 404: the gateway has no payment for this session, so nothing was charged.
+                if (lookupErr instanceof GatewayError && lookupErr.httpStatus === 404) throw err;
+                throw new GatewayError(
+                    ErrorCode.StatusUnknown,
+                    "The payment's outcome is unknown. Check the order status with your server before retrying.",
+                    undefined,
+                    undefined,
+                    err,
+                );
+            }
+        }
     }
 }

@@ -69,7 +69,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 | T5 | Session token exposed through logs | AC2 | A3 | High | Medium | High | SDK | Mitigated |
 | T6 | Credentials sent to the wrong host or over plain HTTP | AC2, AC3 | A3, A4 | Medium | High | High | SDK | Open |
 | T7 | SSRF or domain spoofing through merchant validation | AC1, AC4 | A5 | Medium | High | High | Mock, SDK | Open |
-| T8 | Token or session replay, and ambiguous results after a timeout | AC1, AC3 | A1, A4, A7 | Medium | High | High | Mock, SDK | Partial |
+| T8 | Token or session replay, and ambiguous results after a timeout | AC1, AC3 | A1, A4, A7 | Medium | High | High | Mock, SDK | Mitigated |
 | T9 | Failure details in iOS release logs | AC1 | A3, A6 | Medium | Medium | Medium | SDK | Mitigated |
 | T10 | Malformed iOS token sent with silent defaults | None (logic flaw) | A4, A7 | Low | Medium | Medium | SDK | Mitigated |
 | T11 | Gateway responses trusted without validation | AC3 | A7 | Low | High | Medium | SDK | Mitigated |
@@ -137,6 +137,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** bind each idempotency key to a payload hash, make intents and session tokens single-use, deduplicate on Apple's `transactionId`, and add a status lookup so a timeout can resolve to a real result.
 - **Test:** `replayed token rejected`; `same key with different payload returns 409`; `same key and payload returns original result`; `timeout resolves through status lookup`.
 - **Residual risk:** deduplication depends on the gateway's storage being durable.
+- **Done:** Step 2.4. The mock binds each Idempotency-Key to a hash of its request (409 for a different body, the original response for the same one), requires the key for payments, lets a session pay once, and accepts each Apple `transactionId` once. Both SDKs retry with one fixed key; if every attempt loses its connection, they check `GET /v1/session/payment` and report the recorded payment, the original error if there is none, or `PAYMENT_STATUS_UNKNOWN`. Tests: `apps/mock-gateway/test/replay.test.ts`, `sdk-web.test.ts` ("recovers a lost payment response…"), `GatewayPay.test.ts` ("lost connections"), `ReplayTests`.
 
 ### T9: Failure details in iOS release logs
 

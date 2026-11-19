@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { createHash } from "node:crypto";
 import {
     paymentIntentRequestSchema,
     type CreatedPaymentIntent,
@@ -60,12 +61,24 @@ interface PaymentRecord {
     sessionToken: string;
 }
 
+interface IdempotencyRecord {
+    requestHash: string;
+    /** Unset while the first request with this key is still running. */
+    response?: { status: number; body: string };
+}
+
 export interface MockGatewayStore {
     intents: Map<string, IntentRecord>;
     clientSecrets: Map<string, string>;
     sessions: Map<string, SessionRecord>;
     payments: Map<string, PaymentRecord>;
     webhooks: RecordedWebhook[];
+    /** Keyed by route, credential and Idempotency-Key. */
+    idempotency: Map<string, IdempotencyRecord>;
+    /** Session token → payment ID. A session pays once. */
+    paymentsBySession: Map<string, string>;
+    /** Apple Pay transaction IDs already accepted. */
+    transactionIds: Set<string>;
 }
 
 type Env = { Variables: { requestId: string } };
@@ -105,6 +118,9 @@ export function createMockGateway(options: MockGatewayOptions) {
         sessions: new Map(),
         payments: new Map(),
         webhooks: [],
+        idempotency: new Map(),
+        paymentsBySession: new Map(),
+        transactionIds: new Set(),
     };
 
     const app = new Hono<Env>().basePath(options.basePath ?? "/");
@@ -122,6 +138,46 @@ export function createMockGateway(options: MockGatewayOptions) {
         maxSize: 64 * 1024,
         onError: (c) => fail(c as Context<Env>, 413, "PAYLOAD_TOO_LARGE", "Request body is larger than 64 KB"),
     }));
+
+    // G15, G16: an Idempotency-Key is bound to a hash of its request. The same key and body
+    // replay the original response; the same key with a different body is a 409.
+    app.use("*", async (c, next) => {
+        if (c.req.method !== "POST") return next();
+        const key = c.req.header("Idempotency-Key");
+        if (!key) {
+            if (c.req.path.endsWith("/v1/payments")) {
+                return fail(c, 400, "VALIDATION_FAILED", "Idempotency-Key is required for payments");
+            }
+            return next();
+        }
+        if (key.length > 255) return fail(c, 400, "VALIDATION_FAILED", "Idempotency-Key is too long");
+
+        const scope = `${c.req.path}\n${bearer(c) ?? "-"}\n${key}`;
+        const requestHash = createHash("sha256").update(await c.req.raw.clone().text()).digest("hex");
+        const existing = store.idempotency.get(scope);
+        if (existing) {
+            if (existing.requestHash !== requestHash) {
+                return fail(c, 409, "CONFLICT", "This Idempotency-Key was already used with a different request");
+            }
+            if (!existing.response) {
+                return fail(c, 409, "CONFLICT", "A request with this Idempotency-Key is still in progress");
+            }
+            return new Response(existing.response.body, {
+                status: existing.response.status,
+                headers: { "Content-Type": "application/json", "Idempotent-Replayed": "true" },
+            });
+        }
+
+        const record: IdempotencyRecord = { requestHash };
+        store.idempotency.set(scope, record);
+        await next();
+        if (c.res.status >= 500) {
+            // Nothing was committed, so the client may retry with the same key.
+            store.idempotency.delete(scope);
+        } else {
+            record.response = { status: c.res.status, body: await c.res.clone().text() };
+        }
+    });
 
     app.onError((err, c) => {
         console.error(`[mock-gateway] ${c.req.method} ${c.req.path} failed:`, err.message);
@@ -266,12 +322,22 @@ export function createMockGateway(options: MockGatewayOptions) {
         const intentRecord = store.intents.get(record.intentId)!;
         const intent = intentRecord.intent;
 
+        // A session pays once. A retry of the same request is answered above, from the idempotency record.
+        if (store.paymentsBySession.has(record.token)) {
+            return fail(c, 409, "CONFLICT", "This session has already been used for a payment");
+        }
+
         const body = (await readJson(c)) as { token?: unknown };
         const token = readMockToken(body.token);
         if (!token.ok) return fail(c, 422, "VALIDATION_FAILED", token.reason);
         if (token.data.amount !== intent.total.amount || token.data.currency !== intent.total.currency) {
             return fail(c, 422, "VALIDATION_FAILED", "The token's amount does not match the payment intent");
         }
+        // G17: an Apple Pay token is accepted at most once, whatever session or key carries it.
+        if (store.transactionIds.has(token.transactionId)) {
+            return fail(c, 409, "CONFLICT", "This Apple Pay token has already been used");
+        }
+        store.transactionIds.add(token.transactionId);
 
         const status = OUTCOME_STATUS[token.data.outcome];
         const payment: PaymentResponse = {
@@ -286,11 +352,23 @@ export function createMockGateway(options: MockGatewayOptions) {
             environment,
         };
         store.payments.set(payment.id, { payment, merchantId: record.merchantId, sessionToken: record.token });
+        store.paymentsBySession.set(record.token, payment.id);
         intent.status = INTENT_STATUS[status];
         intent.paymentId = payment.id;
 
         await sendWebhook(record.merchantId, payment);
         return c.json(payment);
+    });
+
+    // G18: lets a client that lost the response find out what happened, without paying again.
+    // Allowed after expiry, since a timeout can outlast the session; it is read-only and scoped.
+    app.get("/v1/session/payment", (c) => {
+        const credential = bearer(c);
+        const record = credential ? store.sessions.get(credential) : undefined;
+        if (!record) return fail(c, 401, "UNAUTHORIZED", "A valid session token is required");
+        const paymentId = store.paymentsBySession.get(record.token);
+        if (!paymentId) return fail(c, 404, "NOT_FOUND", "No payment has been made with this session");
+        return c.json(store.payments.get(paymentId)!.payment);
     });
 
     // ---------------------------------------------------------------- helpers

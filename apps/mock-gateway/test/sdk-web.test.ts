@@ -71,4 +71,28 @@ describe("web SDK against the mock gateway", () => {
         await expect(sdk.preparePayment({ clientSecret: intent.clientSecret })).rejects.toMatchObject({ httpStatus: 403 });
         expect(SHOP_ORIGIN).not.toBe("https://evil.example");
     });
+
+    // T8: a payment that was committed but whose response was lost is reported, not repeated.
+    it.each([["a retry", 1], ["a status lookup", 3]] as const)(
+        "recovers a lost payment response through %s",
+        async (_how, times) => {
+            const t = setup();
+            uninstall = installSimulatedApplePay(window as never).uninstall;
+            const { dropResponseAfterCommit } = await import("../src/testing");
+            const faulty = dropResponseAfterCommit(t.browser, {
+                match: (url, init) => url.pathname === "/v1/payments" && init?.method === "POST",
+                times,
+            });
+            const intent = await t.createIntent(4999);
+            const sdk = new GatewayPay({ environment: "sandbox", baseUrl: BASE_URL, domainName: "shop.example", fetch: faulty });
+
+            const response = await sdk.authorize(await sdk.preparePayment({ clientSecret: intent.clientSecret }));
+
+            expect(response.status).toBe("AUTHORIZED");
+            expect(faulty.dropped).toBe(times);
+            expect(t.gateway.store.payments.size).toBe(1);
+            expect(t.gateway.store.webhooks).toHaveLength(1);
+        },
+        15_000,
+    );
 });

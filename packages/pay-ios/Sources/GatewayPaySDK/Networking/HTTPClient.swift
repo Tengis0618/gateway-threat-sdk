@@ -7,17 +7,23 @@ final class HTTPClient {
     private let headerPrefix: String
     private let session: URLSession
     private let log: LogSink
+    private let retryAttempts: Int
+    private let retryBaseDelayMs: Double
     private let decoder = JSONDecoder.gateway
     private let encoder = JSONEncoder.gateway
 
     init(baseURL: URL,
          headerPrefix: String = HTTPClient.defaultHeaderPrefix,
          session: URLSession = .shared,
-         log: @escaping LogSink = Logger.networkSink) {
+         log: @escaping LogSink = Logger.networkSink,
+         retryAttempts: Int = 3,
+         retryBaseDelayMs: Double = 250) {
         self.baseURL = baseURL
         self.headerPrefix = headerPrefix
         self.session = session
         self.log = log
+        self.retryAttempts = retryAttempts
+        self.retryBaseDelayMs = retryBaseDelayMs
     }
 
     /// Exchanges the single-use clientSecret for a short-lived session.
@@ -36,12 +42,37 @@ final class HTTPClient {
         )
     }
 
+    /// The payment made with this session, or nil when there is none. Used after a lost response.
+    func paymentForSession(sessionToken: String) async throws -> PaymentResponse? {
+        do {
+            let response: PaymentResponse = try await send("GET", path: Endpoints.sessionPayment, body: EmptyBody?.none, credential: sessionToken)
+            return response
+        } catch let error as GatewayError where error.httpStatus == 404 {
+            return nil
+        }
+    }
+
+    /// Retries network errors and timeouts. The Idempotency-Key is fixed before the first attempt,
+    /// so every retry is the same request and the gateway can't charge twice.
     private func send<B: Encodable, R: Decodable>(
         _ method: String,
         path: String,
         body: B?,
         credential: String,
         idempotencyKey: String? = nil
+    ) async throws -> R {
+        let key = method == "GET" ? nil : (idempotencyKey ?? UUID().uuidString)
+        return try await Retry.withBackoff(maxAttempts: retryAttempts, baseDelayMs: retryBaseDelayMs) {
+            try await self.sendOnce(method, path: path, body: body, credential: credential, idempotencyKey: key)
+        }
+    }
+
+    private func sendOnce<B: Encodable, R: Decodable>(
+        _ method: String,
+        path: String,
+        body: B?,
+        credential: String,
+        idempotencyKey: String?
     ) async throws -> R {
         var req = URLRequest(url: baseURL.appendingPathComponent(path))
         req.httpMethod = method
@@ -51,8 +82,8 @@ final class HTTPClient {
         req.setValue("GatewayPaySDK-iOS/2.0.0", forHTTPHeaderField: "X-Sdk-Version")
         req.setValue("@Gateway/pay-core",       forHTTPHeaderField: "\(headerPrefix)-Gateway")
         req.setValue("1.0.0",                   forHTTPHeaderField: "\(headerPrefix)-Version")
-        if method != "GET" {
-            req.setValue(idempotencyKey ?? UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
+        if let idempotencyKey {
+            req.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key")
         }
         if let body {
             req.httpBody = try encoder.encode(body)
