@@ -10,7 +10,8 @@ export const ErrorCode = {
     Internal: "INTERNAL",
     RateLimited: "RATE_LIMITED",
     PaymentInProgress: "PAYMENT_IN_PROGRESS",
-    Conflict: "CONFLICT"
+    Conflict: "CONFLICT",
+    StatusUnknown: "PAYMENT_STATUS_UNKNOWN"
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

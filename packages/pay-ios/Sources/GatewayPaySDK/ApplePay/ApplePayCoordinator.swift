@@ -11,8 +11,8 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
     private var pendingIdempotencyKey: String?
     private var completion: ((Result<PaymentResponse, GatewayError>) -> Void)?
 
-    init(http: HTTPClient) {
-        self.submitter = PaymentSubmitter(http: http)
+    init(http: HTTPClient, now: @escaping () -> Date) {
+        self.submitter = PaymentSubmitter(http: http, now: now)
     }
 
     func present(apRequest: PKPaymentRequest,

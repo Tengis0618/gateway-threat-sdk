@@ -76,6 +76,13 @@ extension MerchantSession {
     }
 }
 
+extension MerchantSession {
+    func isExpired(at date: Date) -> Bool {
+        guard let expiry = parseISODate(expiresAt) else { return true }
+        return date >= expiry
+    }
+}
+
 extension PaymentResponse {
     /// A payment for another intent is never reported as this one.
     func validate(intentId expected: String) throws {

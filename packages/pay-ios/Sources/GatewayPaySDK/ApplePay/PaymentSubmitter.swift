@@ -5,6 +5,7 @@ import PassKit
 /// Kept apart from PassKit's controller so it can be tested without presenting a sheet.
 struct PaymentSubmitter {
     let http: HTTPClient
+    var now: () -> Date = Date.init
 
     struct Outcome {
         let sheetStatus: PKPaymentAuthorizationStatus
@@ -12,6 +13,10 @@ struct PaymentSubmitter {
     }
 
     func submit(token: ApplePayToken, session: MerchantSession, idempotencyKey: String) async -> Outcome {
+        // The sheet can stay open past the session's expiry; don't send an expired session.
+        if session.isExpired(at: now()) {
+            return Outcome(sheetStatus: .failure, result: .failure(.sessionExpired))
+        }
         do {
             let response = try await http.authorize(
                 token: token,

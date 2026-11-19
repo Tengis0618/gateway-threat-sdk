@@ -27,6 +27,8 @@ export interface GatewayPayOptions {
     headerPrefix?: string;
     /** Replaces the global fetch, e.g. for tests. */
     fetch?: typeof fetch;
+    /** Current time in milliseconds, for tests. */
+    now?: () => number;
 }
 
 const APPLE_PAY_VERSION = 14;
@@ -76,6 +78,7 @@ export class PreparedPayment {
 export class GatewayPay {
     private readonly http: HttpClient;
     private readonly domainName: string;
+    private readonly now: () => number;
     private active = false;
 
     constructor(private readonly opts: GatewayPayOptions) {
@@ -86,6 +89,11 @@ export class GatewayPay {
             ...(opts.fetch !== undefined && { fetchImpl: opts.fetch }),
         });
         this.domainName = opts.domainName ?? window.location.hostname;
+        this.now = opts.now ?? Date.now;
+    }
+
+    private isExpired(session: MerchantSession): boolean {
+        return this.now() >= Date.parse(session.expiresAt);
     }
 
     //return true if apple pay available in this browser
@@ -136,6 +144,9 @@ export class GatewayPay {
         let apSession: ApplePaySession;
         try {
             claimed = prepared.claim();
+            if (this.isExpired(claimed.session)) {
+                throw new GatewayError(ErrorCode.SessionExpired, "The prepared payment has expired; prepare a new one");
+            }
             apSession = new window.ApplePaySession(APPLE_PAY_VERSION, buildApplePayRequest(claimed.session, claimed.options));
         } catch (err) {
             return Promise.reject(err);
@@ -178,6 +189,10 @@ export class GatewayPay {
             apSession.onpaymentauthorized = (event: ApplePayJS.ApplePayPaymentAuthorizedEvent) => {
                 (async () => {
                     try {
+                        // The sheet can stay open past the session's expiry; don't send an expired session.
+                        if (this.isExpired(session)) {
+                            throw new GatewayError(ErrorCode.SessionExpired, "The payment session expired; start again");
+                        }
                         const raw = await this.http.request<unknown>({
                             method: "POST",
                             path: "/v1/payments",

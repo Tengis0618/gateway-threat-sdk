@@ -2,6 +2,7 @@ import type { Environment } from "../types/environment";
 import { GatewayError, ErrorCode } from "../types/error";
 import { retryWithBackOff } from "./retry";
 import { buildHeaders } from "./headers";
+import { redactSecrets } from "../redact";
 
 
 export interface ClientOptions {
@@ -94,7 +95,8 @@ export class HttpClient {
 async function mapHttpError(res: Response, requestId?: string): Promise<GatewayError> {
     type ErrorBody = { code?: string; message?: string};
     const body: ErrorBody = await res.json().catch(() => ({}));
-    const message = body.message ?? res.statusText;
+    // A gateway error message could echo a credential back; never pass one on.
+    const message = redactSecrets(body.message ?? res.statusText);
 
     switch(res.status) {
         case 401: return new GatewayError(ErrorCode.Unauthorized, message, 401, requestId);

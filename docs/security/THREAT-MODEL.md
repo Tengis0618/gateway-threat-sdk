@@ -115,6 +115,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** remove the logging and add a lint rule that bans `console.log` in SDK source.
 - **Test:** `no log output contains tokens or secrets`.
 - **Done:** Step 2.0 removed the session log. Test: "writes nothing to the console during a payment" in `GatewayPay.test.ts`. Step 2.3 adds a source-level check.
+- **Done:** Step 2.3. `redactSecrets` (TypeScript) and `Logger.redactSecrets` (Swift) mask credentials in gateway error messages; the session token sits in a private field of `PreparedPayment`; source-hygiene tests fail the build if SDK code logs or uses browser storage, cookies, `UserDefaults` or the keychain; ESLint `no-console` is an error. Tests: `redact.test.ts`, `source-hygiene.test.ts`, `TokenHandlingTests`, `SourceHygieneTests`.
 
 ### T6: Credentials sent to the wrong host or over plain HTTP
 

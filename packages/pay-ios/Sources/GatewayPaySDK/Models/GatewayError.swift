@@ -51,6 +51,11 @@ public extension GatewayError {
         message: "The user cancelled Apple Pay"
     )
 
+    static let sessionExpired = GatewayError(
+        code: .sessionExpired,
+        message: "The payment session expired; start again"
+    )
+
     static let paymentInProgress = GatewayError(
         code: .paymentInProgress,
         message: "A payment is already in progress"
@@ -76,7 +81,8 @@ public extension GatewayError {
     /// `{ "message": "...", "requestId": "..." }`; falls back to a generic status message.
     static func from(status: Int, body: Data) -> GatewayError {
         let payload = try? JSONDecoder().decode(WireError.self, from: body)
-        let message = payload?.message ?? "HTTP \(status)"
+        // A gateway error message could echo a credential back; never pass one on.
+        let message = Logger.redactSecrets(payload?.message ?? "HTTP \(status)")
         let requestId = payload?.requestId
 
         let code: Code

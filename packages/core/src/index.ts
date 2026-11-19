@@ -11,3 +11,4 @@ export * from "./validation/schemas";
 export * from "./validation/validate";
 
 export * from "./currency";
+export * from "./redact";

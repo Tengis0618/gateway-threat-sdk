@@ -361,4 +361,46 @@ describe("GatewayPay (web)", () => {
         currentSession!.triggerCancel();
         await promise.catch(() => {});
     });
+
+    // Token handling: an expired session is never used.
+    describe("session expiry", () => {
+        const expiring = { ...sessionBody, expiresAt: "2026-11-20T10:10:00.000Z" };
+        const start = Date.parse("2026-11-20T10:00:00.000Z");
+
+        function sdkAt(clock: { now: number }, fetchImpl: ReturnType<typeof vi.fn>) {
+            return new GatewayPay({
+                environment: "sandbox",
+                baseUrl: "https://gateway.example.com",
+                domainName: "shop.example",
+                fetch: fetchImpl as unknown as typeof fetch,
+                now: () => clock.now,
+            });
+        }
+
+        it("refuses to open the sheet for an expired prepared payment", async () => {
+            const clock = { now: start };
+            const sdk = sdkAt(clock, replies([expiring]));
+            const prepared = await sdk.preparePayment({ clientSecret });
+            clock.now = start + 10 * 60_000;
+
+            await expect(sdk.authorize(prepared)).rejects.toMatchObject({ code: ErrorCode.SessionExpired });
+            expect(currentSession).toBeUndefined();
+        });
+
+        it("fails the sheet without sending an expired session", async () => {
+            const clock = { now: start };
+            const fetchImpl = replies([expiring], [merchantValidation]);
+            const sdk = sdkAt(clock, fetchImpl);
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            currentSession!.triggerValidateMerchant();
+            await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
+
+            clock.now = start + 11 * 60_000;
+            currentSession!.triggerPaymentAuthorized();
+
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.SessionExpired });
+            expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_FAILURE });
+            expect(fetchImpl).toHaveBeenCalledTimes(2);
+        });
+    });
 });

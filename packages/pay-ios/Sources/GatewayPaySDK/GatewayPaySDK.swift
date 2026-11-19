@@ -11,6 +11,7 @@ public final class GatewayPaySDK {
     private let coordinator: ApplePayCoordinator
     private let canMakePaymentsCheck: () -> Bool
     private let environment: GatewayEnvironment
+    private let now: () -> Date
 
     private let lock = NSLock()
     private var inFlight = false
@@ -24,7 +25,8 @@ public final class GatewayPaySDK {
             baseURL: baseURL,
             headerPrefix: headerPrefix,
             session: .shared,
-            canMakePayments: { PKPaymentAuthorizationController.canMakePayments() }
+            canMakePayments: { PKPaymentAuthorizationController.canMakePayments() },
+            now: Date.init
         )
     }
 
@@ -33,15 +35,17 @@ public final class GatewayPaySDK {
          baseURL: URL,
          headerPrefix: String?,
          session: URLSession,
-         canMakePayments: @escaping () -> Bool) throws {
+         canMakePayments: @escaping () -> Bool,
+         now: @escaping () -> Date = Date.init) throws {
         self.http = HTTPClient(
             baseURL: baseURL,
             headerPrefix: headerPrefix ?? HTTPClient.defaultHeaderPrefix,
             session: session
         )
-        self.coordinator = ApplePayCoordinator(http: http)
+        self.coordinator = ApplePayCoordinator(http: http, now: now)
         self.canMakePaymentsCheck = canMakePayments
         self.environment = environment
+        self.now = now
     }
 
     public static func canMakePayments() -> Bool {
@@ -82,6 +86,7 @@ public final class GatewayPaySDK {
             do {
                 let session = try await http.openSession(clientSecret: authorization.clientSecret)
                 try session.validate(expecting: environment)
+                guard !session.isExpired(at: now()) else { throw GatewayError.sessionExpired }
                 let apRequest = PaymentRequestBuilder.build(session: session, authorization: authorization)
                 try await coordinator.present(
                     apRequest: apRequest,
