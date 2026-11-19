@@ -66,6 +66,12 @@ describe("GatewayPay (react-native)", () => {
             );
         });
 
+        // T6: a plain-HTTP gateway is refused before the native module is configured.
+        it("refuses a plain-HTTP baseUrl", () => {
+            expect(() => new GatewayPay({ ...options, baseUrl: "http://gateway.example.com" })).toThrow("HTTPS");
+            expect(native.configure).not.toHaveBeenCalled();
+        });
+
         it("delegates canMakePayments to the native module", async () => {
             const sdk = new GatewayPay(options);
             const result = await sdk.canMakePayments();

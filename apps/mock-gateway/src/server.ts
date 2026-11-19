@@ -21,12 +21,16 @@ const merchant = createTestMerchant({
     ...(list(env.MOCK_ALLOWED_ORIGINS) && { allowedOrigins: list(env.MOCK_ALLOWED_ORIGINS)! }),
 });
 
-const gateway = createMockGateway({ merchants: [merchant], ...(env.MOCK_BASE_PATH && { basePath: env.MOCK_BASE_PATH }) });
 const port = Number(env.MOCK_PORT ?? 4010);
 const tls = env.MOCK_TLS_KEY && env.MOCK_TLS_CERT
     ? { key: readFileSync(env.MOCK_TLS_KEY), cert: readFileSync(env.MOCK_TLS_CERT) }
     : undefined;
 
+const gateway = createMockGateway({
+    merchants: [merchant],
+    hsts: tls !== undefined,
+    ...(env.MOCK_BASE_PATH && { basePath: env.MOCK_BASE_PATH }),
+});
 serve({
     fetch: gateway.app.fetch,
     port,

@@ -16,6 +16,8 @@ public final class GatewayPaySDK {
     private let lock = NSLock()
     private var inFlight = false
 
+    /// Throws if `baseURL` isn't HTTPS (plain HTTP is allowed only for localhost).
+    ///
     /// - Parameters:
     ///   - baseURL: The gateway URL, including any path prefix.
     ///   - headerPrefix: Prefix of the two identification headers. Defaults to `X-Pay`.
@@ -37,6 +39,7 @@ public final class GatewayPaySDK {
          session: URLSession,
          canMakePayments: @escaping () -> Bool,
          now: @escaping () -> Date = Date.init) throws {
+        try assertSecureBaseURL(baseURL)
         self.http = HTTPClient(
             baseURL: baseURL,
             headerPrefix: headerPrefix ?? HTTPClient.defaultHeaderPrefix,

@@ -3,6 +3,7 @@ import { GatewayError, ErrorCode } from "../types/error";
 import { retryWithBackOff } from "./retry";
 import { buildHeaders } from "./headers";
 import { redactSecrets } from "../redact";
+import { assertSecureBaseUrl } from "../transport";
 
 
 export interface ClientOptions {
@@ -31,6 +32,7 @@ export class HttpClient {
 
     constructor(private readonly opts: ClientOptions){
         if (!opts.baseUrl) throw GatewayError.validation("baseUrl is required");
+        assertSecureBaseUrl(opts.baseUrl);
         this.baseUrl = opts.baseUrl;
         // Look fetch up on each call and invoke it on globalThis. Storing the bare function and
         // calling it as this.fetchImpl() makes browsers throw "Illegal invocation".

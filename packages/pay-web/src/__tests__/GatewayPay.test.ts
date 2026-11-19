@@ -449,4 +449,22 @@ describe("GatewayPay (web)", () => {
             await expect(promise).rejects.toMatchObject({ code: ErrorCode.StatusUnknown });
         }, 15_000);
     });
+
+    // T6, T7: transport checks.
+    describe("transport", () => {
+        it("refuses a plain-HTTP gateway before any request", () => {
+            expect(() => new GatewayPay({ environment: "sandbox", baseUrl: "http://gateway.example.com" })).toThrow("HTTPS");
+        });
+
+        it("refuses a merchant validation URL that isn't an Apple Pay host", async () => {
+            const fetchImpl = replies([sessionBody]);
+            const sdk = sdkWith(fetchImpl);
+            const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
+            currentSession!.triggerValidateMerchant("https://169.254.169.254/latest/meta-data");
+
+            await expect(promise).rejects.toMatchObject({ code: ErrorCode.ValidationFailed });
+            expect(currentSession!.abort).toHaveBeenCalled();
+            expect(fetchImpl).toHaveBeenCalledTimes(1);
+        });
+    });
 });

@@ -67,8 +67,8 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 | T3 | Fulfilment based on a client-reported result | AC1 | A1, A7 | High | High | High | Merchant, Mock | Mitigated |
 | T4 | Sheet shows success for an unsuccessful payment | None (logic flaw) | A7 | Medium | High | High | SDK | Mitigated |
 | T5 | Session token exposed through logs | AC2 | A3 | High | Medium | High | SDK | Mitigated |
-| T6 | Credentials sent to the wrong host or over plain HTTP | AC2, AC3 | A3, A4 | Medium | High | High | SDK | Open |
-| T7 | SSRF or domain spoofing through merchant validation | AC1, AC4 | A5 | Medium | High | High | Mock, SDK | Open |
+| T6 | Credentials sent to the wrong host or over plain HTTP | AC2, AC3 | A3, A4 | Medium | High | High | SDK | Mitigated |
+| T7 | SSRF or domain spoofing through merchant validation | AC1, AC4 | A5 | Medium | High | High | Mock, SDK | Mitigated |
 | T8 | Token or session replay, and ambiguous results after a timeout | AC1, AC3 | A1, A4, A7 | Medium | High | High | Mock, SDK | Mitigated |
 | T9 | Failure details in iOS release logs | AC1 | A3, A6 | Medium | Medium | Medium | SDK | Mitigated |
 | T10 | Malformed iOS token sent with silent defaults | None (logic flaw) | A4, A7 | Low | Medium | Medium | SDK | Mitigated |
@@ -123,12 +123,14 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** require HTTPS and allow plain HTTP only for loopback addresses. iOS keeps App Transport Security with no exceptions.
 - **Test:** `http base URL rejected`; `loopback base URL allowed`, for TS and Swift.
 - **Residual risk:** a script running in the merchant's page can still call the SDK or read its memory (see T14).
+- **Done:** Step 2.5. `assertSecureBaseUrl` (TypeScript, used by every HttpClient and the React Native wrapper) and `assertSecureBaseURL` (Swift, in the `GatewayPaySDK` initialiser) require HTTPS, allow plain HTTP only for loopback, and refuse credentials in the URL. A relative path is allowed only on an HTTPS or loopback page. The mock sends HSTS when serving TLS 1.2 or later. Tests: `transport.test.ts`, `TransportTests`, `GatewayPay.test.ts` ("transport"), `apps/mock-gateway/test/transport.test.ts`.
 
 ### T7: SSRF or domain spoofing through merchant validation
 
 - **Attack:** `validationURL` and `domainName` come from the client. An unchecked gateway could be made to call an internal host while presenting its merchant certificate, or to request a session for a domain that isn't the merchant's.
 - **Mitigation:** the gateway allowlists Apple's validation hosts and takes the domain from the merchant's registered list or the intent's origin. The SDK also rejects non-Apple hosts, as defence in depth.
 - **Test:** `non-Apple validationURL rejected`; `unregistered domain rejected`.
+- **Done:** Step 2.5. The web SDK refuses a `validationURL` that is not an HTTPS Apple Pay validation host (`isApplePayValidationUrl`), and the mock refuses it too. The mock takes the domain from the intent's origin, requires it to be one of the merchant's verified domains, and answers CORS only for registered origins on client routes. Tests: `transport.test.ts`, `apps/mock-gateway/test/transport.test.ts`, `GatewayPay.test.ts` ("refuses a merchant validation URL…").
 
 ### T8: Token or session replay, and ambiguous results after a timeout
 

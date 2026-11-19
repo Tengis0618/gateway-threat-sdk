@@ -6,6 +6,7 @@ import {
     paymentResponseSchema,
     validate,
     validateResponse,
+    isApplePayValidationUrl,
     GatewayError,
     ErrorCode,
     isSuccessfulPayment,
@@ -167,6 +168,10 @@ export class GatewayPay {
             apSession.onvalidatemerchant = (event: ApplePayJS.ApplePayValidateMerchantEvent) => {
                 (async () => {
                     try {
+                        // Only forward Apple's own validation hosts; the gateway checks again.
+                        if (!isApplePayValidationUrl(event.validationURL)) {
+                            throw new GatewayError(ErrorCode.ValidationFailed, "The merchant validation URL is not an Apple Pay host");
+                        }
                         const raw = await this.http.request<unknown>({
                             method: "POST",
                             path: "/v1/validate-merchant",

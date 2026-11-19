@@ -1,6 +1,6 @@
 import { Platform, Linking, NativeModules } from "react-native";
 import {
-    authorizeOptionsSchema, validate, GatewayError, ErrorCode, type AuthorizeOptions, type Environment, type PaymentResponse,
+    authorizeOptionsSchema, validate, assertSecureBaseUrl, GatewayError, ErrorCode, type AuthorizeOptions, type Environment, type PaymentResponse,
 } from "@gateway/pay-core";
 
 interface NativeGatewayPay {
@@ -21,6 +21,7 @@ export interface GatewayPayOptions {
 
 export class GatewayPay {
     constructor(private readonly opts: GatewayPayOptions) {
+        assertSecureBaseUrl(opts.baseUrl);
         if (Platform.OS === "ios") {
             if (!native) throw new Error("GatewayPay native module not linked")
             void native.configure(opts.environment, opts.baseUrl, opts.headerPrefix ?? null)

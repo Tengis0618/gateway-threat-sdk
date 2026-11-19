@@ -1,8 +1,10 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
 import { createHash } from "node:crypto";
 import {
     paymentIntentRequestSchema,
+    isApplePayValidationUrl,
     type CreatedPaymentIntent,
     type Environment,
     type MerchantSession,
@@ -29,6 +31,10 @@ export interface MockGatewayOptions {
     intentTtlMs?: number;
     /** How long a session token lives. */
     sessionTtlMs?: number;
+    /** Send HSTS. Set when the mock serves TLS. */
+    hsts?: boolean;
+    /** Requests allowed per credential (or client address) per minute. */
+    rateLimitPerMinute?: number;
     /** Delivers a signed webhook. Defaults to POSTing to the merchant's webhookUrl. */
     deliverWebhook?: (url: string, body: string, headers: Record<string, string>) => Promise<void>;
 }
@@ -179,6 +185,45 @@ export function createMockGateway(options: MockGatewayOptions) {
         }
     });
 
+    // G22: when served over TLS, browsers are told to keep using it.
+    if (options.hsts) {
+        app.use("*", async (c, next) => {
+            await next();
+            c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+        });
+    }
+
+    // G24: client routes answer CORS only for origins a merchant registered. Merchant server
+    // routes get no CORS at all, so a browser can't call them.
+    const allowedOrigins = new Set(options.merchants.flatMap((m) => m.allowedOrigins));
+    const clientCors = cors({
+        origin: (origin) => (allowedOrigins.has(origin) ? origin : null),
+        allowMethods: ["GET", "POST", "OPTIONS"],
+        allowHeaders: ["Authorization", "Content-Type", "Accept", "Idempotency-Key", `${headerPrefix}-Gateway`, `${headerPrefix}-Version`],
+        exposeHeaders: ["X-Request-Id", "Idempotent-Replayed"],
+        maxAge: 600,
+    });
+    for (const path of ["/v1/session", "/v1/session/payment", "/v1/validate-merchant", "/v1/payments"]) {
+        app.use(path, clientCors);
+    }
+
+    // G25: a basic fixed-window limit per credential, or per client address without one.
+    const limit = options.rateLimitPerMinute ?? 120;
+    const windows = new Map<string, { start: number; count: number }>();
+    app.use("*", async (c, next) => {
+        if (c.req.method === "OPTIONS") return next();
+        const who = bearer(c) ?? c.req.header("X-Forwarded-For") ?? "anonymous";
+        const minute = Math.floor(now() / 60_000);
+        const window = windows.get(who);
+        if (!window || window.start !== minute) {
+            windows.set(who, { start: minute, count: 1 });
+        } else if (++window.count > limit) {
+            c.header("Retry-After", String(60 - Math.floor((now() % 60_000) / 1000)));
+            return fail(c, 429, "RATE_LIMITED", "Too many requests");
+        }
+        return next();
+    });
+
     app.onError((err, c) => {
         console.error(`[mock-gateway] ${c.req.method} ${c.req.path} failed:`, err.message);
         return fail(c, 500, "INTERNAL", "Internal error");
@@ -303,11 +348,23 @@ export function createMockGateway(options: MockGatewayOptions) {
         if (typeof body.validationURL !== "string" || typeof body.domainName !== "string") {
             return fail(c, 422, "VALIDATION_FAILED", "validationURL and domainName are required");
         }
+        // G9: only Apple's validation hosts. A real gateway would present its merchant certificate
+        // to this URL, so anything else is an SSRF risk.
+        if (!isApplePayValidationUrl(body.validationURL)) {
+            return fail(c, 422, "VALIDATION_FAILED", "validationURL is not an Apple Pay merchant validation host");
+        }
+        // G10: the domain comes from the intent's origin and must be verified for the merchant;
+        // the client's claim is only checked against it.
+        const intent = store.intents.get(session.record.intentId)!.intent;
+        const domain = new URL(intent.origin).hostname;
+        if (body.domainName !== domain || !merchant.domains.includes(domain)) {
+            return fail(c, 422, "VALIDATION_FAILED", "domainName is not this payment's verified domain");
+        }
         const merchantSession = JSON.stringify({
             mock: true,
             merchantIdentifier: merchant.appleMerchantId,
             displayName: merchant.displayName,
-            domainName: body.domainName,
+            domainName: domain,
             epochTimestamp: now(),
             expiresAt: now() + 5 * 60_000,
         });

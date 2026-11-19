@@ -26,6 +26,20 @@ func parseISODate(_ value: String) -> Date? {
     return formatter.date(from: value)
 }
 
+/// Credentials only travel over HTTPS. Plain HTTP is allowed for loopback addresses, so local
+/// development against the mock gateway works. Matches packages/core/src/transport.ts.
+func assertSecureBaseURL(_ url: URL) throws {
+    guard let scheme = url.scheme?.lowercased(), let host = url.host?.lowercased(), !host.isEmpty else {
+        throw GatewayError.validation("baseURL is not a valid URL")
+    }
+    if url.user != nil || url.password != nil {
+        throw GatewayError.validation("baseURL must not contain credentials")
+    }
+    if scheme == "https" { return }
+    if scheme == "http", ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) { return }
+    throw GatewayError.validation("baseURL must use HTTPS; plain HTTP is only allowed for localhost")
+}
+
 extension PaymentAuthorization {
     /// Rejects input the SDK must not send: a malformed credential, key or country code.
     func validate() throws {
