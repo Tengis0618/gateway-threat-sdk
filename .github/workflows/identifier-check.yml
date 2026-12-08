@@ -1,0 +1,30 @@
+name: Identifier check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  identifiers:
+    name: No banned identifiers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Pull requests from forks get no secrets, so the list isn't available to them.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # check every commit, not just the latest
+          persist-credentials: false
+      # The list lives only in the repository secret IDENTIFIER_DENYLIST; see docs/ci.md.
+      - run: scripts/check-identifiers.sh
+        env:
+          IDENTIFIER_DENYLIST: ${{ secrets.IDENTIFIER_DENYLIST }}
