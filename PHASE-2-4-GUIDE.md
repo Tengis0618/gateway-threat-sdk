@@ -149,9 +149,13 @@ Certificate pinning stays out of v0.1, as [ADR 0002](docs/security/adr/0002-no-c
 
 ### Step 3.1: Fix lint
 
+**Status: done** on `phase3/3.1-lint` (not committed yet).
+
 Add an ESLint flat config to `packages/core` that uses `tooling/eslint/index.js`, and add `eslint`, `@eslint/js` and `typescript-eslint` as dependencies. Add `lint` scripts to the other packages.
 
 ### Step 3.2: Complete the security tests
+
+**Status: done** on `phase3/3.1-lint` (not committed yet): fast-check property tests in `packages/core/src/__tests__/properties.test.ts`, seeded randomized Swift tests in `PropertyTests.swift`, and `pnpm check:threat-model`, which fails if a threat isn't traced to existing tests. The Playwright browser test is left optional; see the note below the table.
 
 Every threat needs a passing test or a documented reason it can't have one.
 
@@ -164,7 +168,11 @@ Every threat needs a passing test or a documented reason it can't have one.
 
 Add `fast-check` property tests for amount conversion and validation.
 
+A Playwright test in WebKit would add a real browser engine, real CORS and the example page's own wiring, but no real Apple Pay sheet, since the simulator would still stand in for it. Add it when the example page becomes part of what you ship or demo publicly, as a single smoke test run in CI.
+
 ### Step 3.3: Add CI
+
+**Status: done** on `phase3/3.1-lint` (not committed yet). The workflows, the repository settings they need, and how to run each check locally are in [docs/ci.md](docs/ci.md). The settings in its "Setup" section have to be done by hand on GitHub.
 
 Pin every action to a commit SHA and set minimal `permissions`.
 

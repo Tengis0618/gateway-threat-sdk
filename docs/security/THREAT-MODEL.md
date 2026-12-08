@@ -2,10 +2,11 @@
 
 Threat model for Gateway Pay SDK, read alongside [ARCHITECTURE.md](ARCHITECTURE.md), which defines the components, boundaries (B1-B6) and invariants used here.
 
-- **Status:** Phase 2 mitigated T1-T13. T14 and T15 are handled in Phases 3 and 4.
+- **Status:** Phase 2 mitigated T1-T13. Step 3.3 made T14 and T15 partial; Step 3.4 and Phase 4 finish them.
 - **Method:** STRIDE applied to each trust boundary. Risk is likelihood × impact.
 - **Status values:** `Open` (not addressed), `Partial`, `Mitigated`, `Accepted`. All tests named here are planned unless marked otherwise.
 - **Review:** update this document whenever an endpoint, credential or data flow changes.
+- **Traceability:** `pnpm check:threat-model` (`scripts/check-threat-model.mjs`) fails if a mitigated threat names no tests, or names a test file, Swift test class or test title that doesn't exist.
 
 ## Assets
 
@@ -76,8 +77,8 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 | T11 | Gateway responses trusted without validation | AC3 | A7 | Low | High | Medium | SDK | Mitigated |
 | T12 | Concurrent `authorize()` calls overwrite state | AC2 | A7 | Medium | Medium | Medium | SDK | Mitigated |
 | T13 | Weak or inconsistent validation across platforms | AC1 | A1, A7 | Medium | Medium | Medium | SDK, Mock | Mitigated |
-| T14 | Dependency or script compromise | AC5 | A3, A8 | Medium | High | Medium | Repo | Open |
-| T15 | Confidential data exposed in the repository | AC6 | A2, A8 | Medium | High | High | Repo | Open |
+| T14 | Dependency or script compromise | AC5 | A3, A8 | Medium | High | Medium | Repo | Partial |
+| T15 | Confidential data exposed in the repository | AC6 | A2, A8 | Medium | High | High | Repo | Partial |
 
 ### T1: Amount or order tampering
 
@@ -117,6 +118,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Test:** `no log output contains tokens or secrets`.
 - **Done:** Step 2.0 removed the session log. Test: "writes nothing to the console during a payment" in `GatewayPay.test.ts`. Step 2.3 adds a source-level check.
 - **Done:** Step 2.3. `redactSecrets` (TypeScript) and `Logger.redactSecrets` (Swift) mask credentials in gateway error messages; the session token sits in a private field of `PreparedPayment`; source-hygiene tests fail the build if SDK code logs or uses browser storage, cookies, `UserDefaults` or the keychain; ESLint `no-console` is an error. Tests: `redact.test.ts`, `source-hygiene.test.ts`, `TokenHandlingTests`, `SourceHygieneTests`.
+- **Done:** Step 3.2. Property tests check that every credential format is removed from surrounding text and that redaction is stable. Tests: `properties.test.ts` ("removes every credential format from surrounding text").
 
 ### T6: Credentials sent to the wrong host or over plain HTTP
 
@@ -125,6 +127,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Test:** `http base URL rejected`; `loopback base URL allowed`, for TS and Swift.
 - **Residual risk:** a script running in the merchant's page can still call the SDK or read its memory (see T14).
 - **Done:** Step 2.5. `assertSecureBaseUrl` (TypeScript, used by every HttpClient and the React Native wrapper) and `assertSecureBaseURL` (Swift, in the `GatewayPaySDK` initialiser) require HTTPS, allow plain HTTP only for loopback, and refuse credentials in the URL. A relative path is allowed only on an HTTPS or loopback page. The mock sends HSTS when serving TLS 1.2 or later. Tests: `transport.test.ts`, `TransportTests`, `GatewayPay.test.ts` ("transport"), `apps/mock-gateway/test/transport.test.ts`.
+- **Done:** Step 3.2. Property tests check that any accepted base URL is HTTPS or loopback HTTP, in both languages. Tests: `properties.test.ts` ("only ever accepts a base URL that is HTTPS or loopback HTTP"), `PropertyTests`.
 
 ### T7: SSRF or domain spoofing through merchant validation
 
@@ -132,6 +135,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** the gateway allowlists Apple's validation hosts and takes the domain from the merchant's registered list or the intent's origin. The SDK also rejects non-Apple hosts, as defence in depth.
 - **Test:** `non-Apple validationURL rejected`; `unregistered domain rejected`.
 - **Done:** Step 2.5. The web SDK refuses a `validationURL` that is not an HTTPS Apple Pay validation host (`isApplePayValidationUrl`), and the mock refuses it too. The mock takes the domain from the intent's origin, requires it to be one of the merchant's verified domains, and answers CORS only for registered origins on client routes. Tests: `transport.test.ts`, `apps/mock-gateway/test/transport.test.ts`, `GatewayPay.test.ts` ("refuses a merchant validation URL…").
+- **Done:** Step 3.2. Property tests check that any accepted validation URL is an HTTPS `.apple.com` host with no port, and that every Apple pod host is accepted. Tests: `properties.test.ts` ("only ever accepts HTTPS Apple hosts as a merchant validation URL").
 
 ### T8: Token or session replay, and ambiguous results after a timeout
 
@@ -141,6 +145,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Test:** `replayed token rejected`; `same key with different payload returns 409`; `same key and payload returns original result`; `timeout resolves through status lookup`.
 - **Residual risk:** deduplication depends on the gateway's storage being durable.
 - **Done:** Step 2.4. The mock binds each Idempotency-Key to a hash of its request (409 for a different body, the original response for the same one), requires the key for payments, lets a session pay once, and accepts each Apple `transactionId` once. Both SDKs retry with one fixed key; if every attempt loses its connection, they check `GET /v1/session/payment` and report the recorded payment, the original error if there is none, or `PAYMENT_STATUS_UNKNOWN`. Tests: `apps/mock-gateway/test/replay.test.ts`, `sdk-web.test.ts` ("recovers a lost payment response…"), `GatewayPay.test.ts` ("lost connections"), `ReplayTests`.
+- **Done:** Step 3.2. A property test checks that every attempt carries one Idempotency-Key, whatever number of attempts fail. Tests: `properties.test.ts` ("sends one Idempotency-Key on every attempt, however many fail").
 
 ### T9: Failure details in iOS release logs
 
@@ -162,6 +167,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** add zod response schemas in core and Decodable checks in Swift. Reject an expired session or environment mismatch. Treat a parse failure as a failure.
 - **Test:** `malformed response fails closed`; `environment mismatch rejected`; `expired session rejected`.
 - **Done:** Step 2.2. The web SDK checks every response with zod schemas (`merchantSessionSchema`, `paymentResponseSchema`, `merchantValidationSchema`) and Swift with matching `validate` methods. Both reject the wrong environment and a payment for another intent, and fail the sheet. Tests: `GatewayPay.test.ts` ("response validation"), `ContractTests`.
+- **Done:** Step 3.2. A property test feeds arbitrary values to the response schemas and checks the SDK only ever accepts them or fails with a `GatewayError`. Tests: `properties.test.ts` ("never crashes on arbitrary gateway responses").
 
 ### T12: Concurrent `authorize()` calls overwrite state
 
@@ -176,6 +182,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** tighten the schemas, add Swift validation, add a currency exponent table, and share JSON contract fixtures between both test suites. The gateway validates again.
 - **Test:** `TS and Swift pass the shared contract fixtures`; property-based tests for amount conversion.
 - **Done:** Step 2.2. Swift now validates client input too. Shared limits: metadata (20 keys, 40-character keys, 500-character values), 50 line items that must add up to the total, credential format, and upper-case ISO codes. A currency exponent table replaces the fixed `/ 100` in both SDKs. `fixtures/contract/cases.json` is run by `contract.test.ts` and `ContractTests`. The mock revalidates and limits bodies to 64 KB.
+- **Done:** Step 3.2. Property tests cover amount formatting for every safe integer and currency (exact round trip, no floating point), the line-item total rule and the clientSecret format; seeded randomized Swift tests check the same rules. Tests: `properties.test.ts` ("formats every safe integer exactly…", "accepts line items exactly when they add up to the total"), `PropertyTests`.
 
 ### T14: Dependency or script compromise
 
@@ -183,12 +190,14 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** triage advisories, then add Dependabot, dependency review, a `pnpm audit` gate, CodeQL, and actions pinned to commit SHAs. Merchant docs include CSP guidance.
 - **Test:** CI fails on production high or critical advisories, and on actions not pinned to a commit SHA.
 - **Residual risk (Accepted):** the script from Apple can't be pinned with SRI because Apple may update it at the same URL. A compromised dependency or injected script in a merchant's page can reach anything the SDK holds there.
+- **Done:** Step 3.3. Every workflow action is pinned to a commit SHA, enforced by `scripts/check-pinned-actions.sh` in CI; `dependency-review.yml` blocks pull requests that add high or critical advisories; Dependabot proposes updates after a 14-day cooldown; CodeQL scans JavaScript/TypeScript and Swift. Still to do in Step 3.4: triage existing advisories and gate `pnpm audit` on shipped dependencies.
 
 ### T15: Confidential data exposed in the repository
 
 - **Issue:** the source and history contain environment-specific identifiers and internal diagnostics, as well as committed `node_modules`. Scans found no private keys or live key patterns.
 - **Mitigation:** publish a cleaned snapshot as a new repository with a fresh root commit. Scan it with gitleaks plus a private denylist before release.
 - **Test:** the scans must pass on a fresh clone of the release snapshot.
+- **Done:** Step 3.3. `secret-scan.yml` runs gitleaks over the full history, and `identifier-check.yml` checks tracked files, every commit and every commit message against a list kept only in the `IDENTIFIER_DENYLIST` secret. Still to do in Phase 4: the release check on a fresh clone.
 
 ## Controls already in place
 

@@ -34,7 +34,7 @@ xcodebuild -scheme GatewayPaySDK -destination 'generic/platform=iOS Simulator' b
 
 Example apps need local setup (mkcert certificates, local gateway config, XcodeGen, signing), covered in Developer-Doc.md sections 9-11. `apps/example-ios/ExampleApp.xcodeproj` is generated: edit `project.yml` and re-run `xcodegen generate`.
 
-Currently failing: `pnpm lint`. ESLint 9 finds no flat config, because `packages/core` has no `eslint.config.*` wiring in `tooling/eslint/index.js`. `core` is the only package with a `lint` script.
+Lint: `pnpm lint` (type-aware, `typescript-eslint` strict). The shared config is the `@gateway/eslint-config` workspace package in `tooling/eslint`; each package's `eslint.config.js` calls `createConfig(<package dir>)`. `no-console` is an error in SDK packages; the mock gateway and merchant demo pass `allowConsole: true`. Lint one package with `pnpm --filter @gateway/pay-web lint`.
 
 ## Architecture
 
@@ -73,10 +73,14 @@ Example apps read gateway URLs, merchant IDs, bundle IDs and team IDs from git-i
 - Gateway responses are validated before use (`validateResponse` with the schemas in core; `validate` methods in `Validation/ContractValidation.swift`). A payment for another intent, or a session from the other environment, fails closed.
 - Only `AUTHORIZED` and `CAPTURED` complete the Apple Pay sheet with success; `PENDING`, `DECLINED` and `FAILED` fail the sheet but still resolve with the response.
 - SDK source must not log or persist anything: `source-hygiene.test.ts` and `SourceHygieneTests` fail the build otherwise. Swift logs go through an injectable `LogSink` with status, method, path and request ID only.
+- Property tests: `packages/core/src/__tests__/properties.test.ts` (fast-check) and `PropertyTests.swift` (seeded). When a property fails, fast-check prints the counterexample; fix the code or narrow the generator, never just the expectation.
+- `pnpm check:threat-model` keeps `docs/security/THREAT-MODEL.md` honest: run it after renaming or removing a test it names.
 - `pay-react-native` jest maps `@gateway/pay-core` to its source, so those tests don't need core built. `pay-web` tests, the mock gateway and `example-*` resolve built output.
 - tsup builds use `tsconfig.tsup.json` because the regular `tsconfig.json` is composite.
 
 ## Conventions
+
+- CI is described in `docs/ci.md`. Pin every action to a full commit SHA with the version in a comment (`scripts/check-pinned-actions.sh` enforces it), start workflows from `permissions: contents: read`, and never commit the identifier denylist; it lives only in the `IDENTIFIER_DENYLIST` secret.
 
 - Test credentials must not look like real provider keys (gitleaks flags `sk_live_…`); use values such as `fake-credential-…`. Run `gitleaks protect --staged --config .gitleaks.toml --redact` before committing.
 - TypeScript is strict with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. Pass optional fields with a conditional spread, `...(x !== undefined && { x })`, never as `undefined`.

@@ -79,9 +79,11 @@ Run from the repo root.
 |---|---|
 | `pnpm build` | `turbo run build` — builds all packages; dependencies (`pay-core`) build first |
 | `pnpm dev` | `turbo run dev --parallel` — watch mode for every package that has a `dev` script |
-| `pnpm lint` | `turbo run lint` (only `packages/core` defines `lint` today) |
+| `pnpm lint` | `turbo run lint` — type-aware ESLint in every package and the mock gateway and merchant demo; shared config in `tooling/eslint` |
 | `pnpm format` | Prettier over `ts, tsx, js, jsx, json, md, yml, yaml` |
-| `pnpm turbo run test` | Runs every package's tests (no root `test` script) |
+| `pnpm turbo run test` | Runs every package's tests (no root `test` script), including fast-check property tests in `packages/core` |
+| `scripts/check-pinned-actions.sh`, `scripts/check-identifiers.sh` | CI checks: actions pinned to SHAs; no banned identifiers (needs `IDENTIFIER_DENYLIST`). See [docs/ci.md](docs/ci.md) |
+| `pnpm check:threat-model` | Fails if `docs/security/THREAT-MODEL.md` names a test that doesn't exist, or a mitigated threat names none |
 | `pnpm turbo run typecheck` | `tsc --noEmit` in every package (no root `typecheck` script) |
 | `pnpm clean` | Removes build outputs and the root `node_modules` |
 | `pnpm --filter <name> <script>` | Runs one package's script, e.g. `pnpm --filter @gateway/pay-web test` |
