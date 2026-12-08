@@ -20,6 +20,7 @@
     }
   },
   "scripts": {
+    "lint": "eslint src test",
     "build": "tsup",
     "start": "node dist/server.js",
     "test": "vitest run",
@@ -33,6 +34,8 @@
     "hono": "4.13.16"
   },
   "devDependencies": {
+    "@gateway/eslint-config": "workspace:*",
+    "eslint": "9.39.5",
     "@gateway/pay-web": "workspace:^",
     "@types/applepayjs": "^14.0.9",
     "@types/node": "^20.19.41",

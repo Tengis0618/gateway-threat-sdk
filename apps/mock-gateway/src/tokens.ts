@@ -48,15 +48,16 @@ export function createMockToken(options: MockTokenOptions): ApplePayToken {
 
 /** Returns the token's mock data, or a reason it isn't a usable mock token. */
 export function readMockToken(token: unknown): { ok: true; data: MockTokenData; transactionId: string } | { ok: false; reason: string } {
-    const t = token as Partial<ApplePayToken> | undefined;
-    const paymentData = t?.paymentData;
+    // Untrusted input: any level may be missing, whatever the type says.
+    type Untrusted = { paymentData?: Partial<Omit<ApplePayToken["paymentData"], "header">> & { header?: Partial<ApplePayToken["paymentData"]["header"]> } };
+    const paymentData = (token as Untrusted | undefined)?.paymentData;
     if (!paymentData || paymentData.signature !== MOCK_TOKEN_SIGNATURE) {
         return { ok: false, reason: "Only mock tokens are accepted; real Apple Pay tokens are never processed" };
     }
     const transactionId = paymentData.header?.transactionId;
     if (!transactionId) return { ok: false, reason: "Token has no transaction ID" };
     try {
-        const data = JSON.parse(atob(paymentData.data)) as Partial<MockTokenData>;
+        const data = JSON.parse(atob(paymentData.data ?? "")) as Partial<MockTokenData>;
         const outcomes: MockOutcome[] = ["approve", "decline", "fail", "pending"];
         if (
             data.marker !== MOCK_MARKER ||

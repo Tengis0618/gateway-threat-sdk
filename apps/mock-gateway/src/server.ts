@@ -13,12 +13,15 @@ if (process.env.NODE_ENV === "production") {
 const env = process.env;
 const list = (value: string | undefined) => value?.split(",").map((v) => v.trim()).filter(Boolean);
 
+const domains = list(env.MOCK_DOMAINS);
+const allowedOrigins = list(env.MOCK_ALLOWED_ORIGINS);
+
 const merchant = createTestMerchant({
     ...(env.MOCK_MERCHANT_SECRET_KEY && { secretKey: env.MOCK_MERCHANT_SECRET_KEY }),
     ...(env.MOCK_WEBHOOK_SECRET && { webhookSecret: env.MOCK_WEBHOOK_SECRET }),
     ...(env.MOCK_WEBHOOK_URL && { webhookUrl: env.MOCK_WEBHOOK_URL }),
-    ...(list(env.MOCK_DOMAINS) && { domains: list(env.MOCK_DOMAINS)! }),
-    ...(list(env.MOCK_ALLOWED_ORIGINS) && { allowedOrigins: list(env.MOCK_ALLOWED_ORIGINS)! }),
+    ...(domains && { domains }),
+    ...(allowedOrigins && { allowedOrigins }),
 });
 
 const port = Number(env.MOCK_PORT ?? 4010);

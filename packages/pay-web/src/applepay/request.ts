@@ -33,9 +33,9 @@ export const toApplePayNetwork = (network: string): string => APPLE_PAY_NETWORK_
 export function buildApplePayRequest(session: MerchantSession, options: AuthorizeOptions): ApplePayJS.ApplePayPaymentRequest {
     const { intent } = session;
     const rawNetworks = options.supportedNetworks?.length ? options.supportedNetworks : session.supportedNetworks;
-    const capabilities = session.merchantCapabilities?.length ? session.merchantCapabilities : (["supports3DS"] as ApplePayJS.ApplePayMerchantCapability[])
+    const capabilities = session.merchantCapabilities.length > 0 ? session.merchantCapabilities : (["supports3DS"] as ApplePayJS.ApplePayMerchantCapability[])
 
-    if (!rawNetworks || rawNetworks.length === 0) {
+    if (rawNetworks.length === 0) {
         throw new GatewayError(ErrorCode.ApplePayUnavailable, "No supported networks")
     }
 

@@ -15,7 +15,7 @@ export function inProcessFetch(gateway: MockGateway, options: InProcessFetchOpti
         // jsdom's AbortSignal isn't accepted by Node's Request, and nothing here needs it.
         const { signal: _signal, ...rest } = init ?? {};
         return gateway.app.request(url, { ...rest, headers });
-    }) as typeof fetch;
+    });
 }
 
 export interface FaultOptions {

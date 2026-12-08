@@ -9,7 +9,12 @@ interface NativeGatewayPay {
     authorize(options: AuthorizeOptions): Promise<PaymentResponse>;
 }
 
-const native: NativeGatewayPay | undefined = NativeModules.GatewayPay;
+const native = NativeModules.GatewayPay as NativeGatewayPay | undefined;
+
+function nativeModule(): NativeGatewayPay {
+    if (!native) throw new Error("GatewayPay native module not linked");
+    return native;
+}
 
 export interface GatewayPayOptions {
     environment: Environment,
@@ -23,13 +28,12 @@ export class GatewayPay {
     constructor(private readonly opts: GatewayPayOptions) {
         assertSecureBaseUrl(opts.baseUrl);
         if (Platform.OS === "ios") {
-            if (!native) throw new Error("GatewayPay native module not linked")
-            void native.configure(opts.environment, opts.baseUrl, opts.headerPrefix ?? null)
+            void nativeModule().configure(opts.environment, opts.baseUrl, opts.headerPrefix ?? null)
         }
     }
 
     async canMakePayments(): Promise<boolean> {
-        if (Platform.OS === "ios") return native!.canMakePayments();
+        if (Platform.OS === "ios") return nativeModule().canMakePayments();
         return Promise.resolve(!!this.opts.webCheckoutUrl);
     }
 
@@ -42,7 +46,7 @@ export class GatewayPay {
         const validated = validate(authorizeOptionsSchema, options) as AuthorizeOptions;
 
         if (Platform.OS === "ios") {
-            return native!.authorize(validated);
+            return nativeModule().authorize(validated);
         }
 
         if (this.opts.webCheckoutUrl) {

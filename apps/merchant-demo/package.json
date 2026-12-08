@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
+    "lint": "eslint src test",
     "build": "tsup",
     "start": "node dist/server.js",
     "test": "vitest run",
@@ -19,6 +20,8 @@
     "hono": "4.13.16"
   },
   "devDependencies": {
+    "@gateway/eslint-config": "workspace:*",
+    "eslint": "9.39.5",
     "@gateway/mock-gateway": "workspace:^",
     "@types/node": "^20.19.41",
     "tsup": "^8.5.1",

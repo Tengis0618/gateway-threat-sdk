@@ -11,15 +11,15 @@ afterEach(() => uninstall?.());
 
 async function payWith(simulator: SimulatorOptions = {}) {
     const t = setup();
-    const sim = installSimulatedApplePay(window as never, simulator);
+    const sim = installSimulatedApplePay(window, simulator);
     uninstall = sim.uninstall;
 
     const intent = await t.createIntent(4999);
-    const sdk = new GatewayPay({ environment: "sandbox", baseUrl: BASE_URL, domainName: "shop.example", fetch: t.browser });
+    const sdk = new GatewayPay({ now: t.now, environment: "sandbox", baseUrl: BASE_URL, domainName: "shop.example", fetch: t.browser });
     const prepared = await sdk.preparePayment({ clientSecret: intent.clientSecret });
     const result = await sdk.authorize(prepared).then(
         (response) => ({ response }),
-        (error: { code?: string }) => ({ error }),
+        (error: unknown) => ({ error: error as { code?: string } }),
     );
     return { t, sim, intent, result };
 }
@@ -60,10 +60,11 @@ describe("web SDK against the mock gateway", () => {
 
     it("refuses a page on another origin", async () => {
         const t = setup();
-        uninstall = installSimulatedApplePay(window as never).uninstall;
+        uninstall = installSimulatedApplePay(window).uninstall;
         const intent = await t.createIntent();
         const { inProcessFetch } = await import("../src/testing");
         const sdk = new GatewayPay({
+            now: t.now,
             environment: "sandbox",
             baseUrl: BASE_URL,
             fetch: inProcessFetch(t.gateway, { origin: "https://evil.example" }),
@@ -77,14 +78,14 @@ describe("web SDK against the mock gateway", () => {
         "recovers a lost payment response through %s",
         async (_how, times) => {
             const t = setup();
-            uninstall = installSimulatedApplePay(window as never).uninstall;
+            uninstall = installSimulatedApplePay(window).uninstall;
             const { dropResponseAfterCommit } = await import("../src/testing");
             const faulty = dropResponseAfterCommit(t.browser, {
                 match: (url, init) => url.pathname === "/v1/payments" && init?.method === "POST",
                 times,
             });
             const intent = await t.createIntent(4999);
-            const sdk = new GatewayPay({ environment: "sandbox", baseUrl: BASE_URL, domainName: "shop.example", fetch: faulty });
+            const sdk = new GatewayPay({ now: t.now, environment: "sandbox", baseUrl: BASE_URL, domainName: "shop.example", fetch: faulty });
 
             const response = await sdk.authorize(await sdk.preparePayment({ clientSecret: intent.clientSecret }));
 

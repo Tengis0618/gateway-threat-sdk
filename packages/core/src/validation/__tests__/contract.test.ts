@@ -28,6 +28,6 @@ describe.each(Object.entries(schemas))("contract: %s", (group, schema) => {
 
 describe("contract: amountFormat", () => {
     it.each(cases.amountFormat.map((c) => [c.amount, c.currency, c.expected]))("%s %s → %s", (amount, currency, expected) => {
-        expect(formatMinorUnits(amount as number, currency as string)).toBe(expected);
+        expect(formatMinorUnits(amount, currency)).toBe(expected);
     });
 });

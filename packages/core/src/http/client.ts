@@ -54,10 +54,10 @@ export class HttpClient {
     private async executeOnce<T>(req: RequestOptions, idempotencyKey: string): Promise<T> {
         const url = `${this.baseUrl}${req.path}`;
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), this.opts.timeoutMs ?? 30_000);
+        const timeout = setTimeout(() => { controller.abort(); }, this.opts.timeoutMs ?? 30_000);
 
         if (req.signal) {
-            req.signal.addEventListener("abort", () => controller.abort());
+            req.signal.addEventListener("abort", () => { controller.abort(); });
         }
 
         try {
@@ -95,10 +95,13 @@ export class HttpClient {
 }
 
 async function mapHttpError(res: Response, requestId?: string): Promise<GatewayError> {
-    type ErrorBody = { code?: string; message?: string};
-    const body: ErrorBody = await res.json().catch(() => ({}));
+    // The body is untrusted and may be any JSON, including null, or not JSON at all.
+    const body: unknown = await res.json().catch(() => undefined);
+    const bodyMessage = typeof body === "object" && body !== null && "message" in body && typeof body.message === "string"
+        ? body.message
+        : undefined;
     // A gateway error message could echo a credential back; never pass one on.
-    const message = redactSecrets(body.message ?? res.statusText);
+    const message = redactSecrets(bodyMessage ?? res.statusText);
 
     switch(res.status) {
         case 401: return new GatewayError(ErrorCode.Unauthorized, message, 401, requestId);

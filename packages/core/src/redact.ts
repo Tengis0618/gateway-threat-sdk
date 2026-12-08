@@ -2,8 +2,8 @@
 // Matches the credential formats the gateway issues and anything sent as a Bearer token.
 const PATTERNS: RegExp[] = [
     /\bBearer\s+[A-Za-z0-9_\-.]+/g,
-    /\b[A-Za-z0-9]+_[A-Za-z0-9]+_secret_[A-Za-z0-9_\-]+/g,
-    /\b(?:sk|whsec|sess)_[A-Za-z0-9_\-]{8,}/g,
+    /\b[A-Za-z0-9]+_[A-Za-z0-9]+_secret_[A-Za-z0-9_-]+/g,
+    /\b(?:sk|whsec|sess)_[A-Za-z0-9_-]{8,}/g,
 ];
 
 export function redactSecrets(text: string): string {

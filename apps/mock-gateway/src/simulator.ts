@@ -39,7 +39,7 @@ export function installSimulatedApplePay(target: Target = globalThis as Target, 
         static readonly STATUS_FAILURE = 1;
         static canMakePayments() { return true; }
         static supportsVersion() { return true; }
-        static async applePayCapabilities() { return { paymentCredentialStatus: "paymentCredentialsAvailable" }; }
+        static applePayCapabilities() { return Promise.resolve({ paymentCredentialStatus: "paymentCredentialsAvailable" }); }
 
         onvalidatemerchant?: (event: { validationURL: string }) => void;
         onpaymentauthorized?: (event: { payment: { token: unknown } }) => void;

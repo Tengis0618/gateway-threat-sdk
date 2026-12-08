@@ -67,9 +67,9 @@ export function loadApplePaySDK(): Promise<void> {
 
             : new Promise((resolve, reject) => {
 
-                  existing.addEventListener("load", () => resolve());
+                  existing.addEventListener("load", () => { resolve(); });
 
-                  existing.addEventListener("error", () => reject(new Error("Apple Pay SDK failed to load")));
+                  existing.addEventListener("error", () => { reject(new Error("Apple Pay SDK failed to load")); });
 
               });
 
@@ -93,7 +93,7 @@ export function loadApplePaySDK(): Promise<void> {
 
         });
 
-        script.addEventListener("error", () => reject(new Error("Apple Pay SDK failed to load")));
+        script.addEventListener("error", () => { reject(new Error("Apple Pay SDK failed to load")); });
 
         document.head.appendChild(script);
 
@@ -173,7 +173,7 @@ export async function createApplePayButton(
 
     button.setAttribute("locale", opts.locale ?? "en-US");
 
-    button.addEventListener("click", async () => {
+    async function onClick(): Promise<void> {
 
         // No await before authorize(): Safari requires the sheet to open inside the click.
         const payment = typeof opts.payment === "function" ? opts.payment() : opts.payment;
@@ -208,6 +208,11 @@ export async function createApplePayButton(
 
         }
 
+    }
+
+    // onClick handles its own errors; the listener can't await it.
+    button.addEventListener("click", () => {
+        void onClick();
     });
 
     return button;

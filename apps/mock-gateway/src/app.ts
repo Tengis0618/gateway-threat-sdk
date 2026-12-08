@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
+import { createMiddleware } from "hono/factory";
 import { createHash } from "node:crypto";
 import {
     paymentIntentRequestSchema,
@@ -132,12 +133,12 @@ export function createMockGateway(options: MockGatewayOptions) {
     const app = new Hono<Env>().basePath(options.basePath ?? "/");
 
     // G26: every response carries a request ID.
-    app.use("*", async (c, next) => {
+    app.use("*", createMiddleware<Env>(async (c, next) => {
         const requestId = newId("req");
         c.set("requestId", requestId);
         await next();
         c.header("X-Request-Id", requestId);
-    });
+    }));
 
     // G8: bound request size before anything parses it.
     app.use("*", bodyLimit({
@@ -147,7 +148,7 @@ export function createMockGateway(options: MockGatewayOptions) {
 
     // G15, G16: an Idempotency-Key is bound to a hash of its request. The same key and body
     // replay the original response; the same key with a different body is a 409.
-    app.use("*", async (c, next) => {
+    app.use("*", createMiddleware<Env>(async (c, next) => {
         if (c.req.method !== "POST") return next();
         const key = c.req.header("Idempotency-Key");
         if (!key) {
@@ -183,14 +184,14 @@ export function createMockGateway(options: MockGatewayOptions) {
         } else {
             record.response = { status: c.res.status, body: await c.res.clone().text() };
         }
-    });
+    }));
 
     // G22: when served over TLS, browsers are told to keep using it.
     if (options.hsts) {
-        app.use("*", async (c, next) => {
+        app.use("*", createMiddleware<Env>(async (c, next) => {
             await next();
             c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-        });
+        }));
     }
 
     // G24: client routes answer CORS only for origins a merchant registered. Merchant server
@@ -210,7 +211,7 @@ export function createMockGateway(options: MockGatewayOptions) {
     // G25: a basic fixed-window limit per credential, or per client address without one.
     const limit = options.rateLimitPerMinute ?? 120;
     const windows = new Map<string, { start: number; count: number }>();
-    app.use("*", async (c, next) => {
+    app.use("*", createMiddleware<Env>(async (c, next) => {
         if (c.req.method === "OPTIONS") return next();
         const who = bearer(c) ?? c.req.header("X-Forwarded-For") ?? "anonymous";
         const minute = Math.floor(now() / 60_000);
@@ -222,7 +223,7 @@ export function createMockGateway(options: MockGatewayOptions) {
             return fail(c, 429, "RATE_LIMITED", "Too many requests");
         }
         return next();
-    });
+    }));
 
     app.onError((err, c) => {
         console.error(`[mock-gateway] ${c.req.method} ${c.req.path} failed:`, err.message);
@@ -312,7 +313,7 @@ export function createMockGateway(options: MockGatewayOptions) {
         }
         record.clientSecretUsed = true;
 
-        const merchant = merchants.get(record.merchantId)!;
+        const merchant = must(merchants.get(record.merchantId), "merchant");
         const issuedAt = now();
         const expiresAt = Math.min(issuedAt + sessionTtlMs, Date.parse(record.intent.expiresAt));
         const token = `sess_${randomToken()}`;
@@ -343,7 +344,7 @@ export function createMockGateway(options: MockGatewayOptions) {
     app.post("/v1/validate-merchant", async (c) => {
         const session = sessionFromBearer(c);
         if ("error" in session) return session.error;
-        const merchant = merchants.get(session.record.merchantId)!;
+        const merchant = must(merchants.get(session.record.merchantId), "merchant");
         const body = (await readJson(c)) as { validationURL?: unknown; domainName?: unknown };
         if (typeof body.validationURL !== "string" || typeof body.domainName !== "string") {
             return fail(c, 422, "VALIDATION_FAILED", "validationURL and domainName are required");
@@ -355,7 +356,7 @@ export function createMockGateway(options: MockGatewayOptions) {
         }
         // G10: the domain comes from the intent's origin and must be verified for the merchant;
         // the client's claim is only checked against it.
-        const intent = store.intents.get(session.record.intentId)!.intent;
+        const intent = must(store.intents.get(session.record.intentId), "intent").intent;
         const domain = new URL(intent.origin).hostname;
         if (body.domainName !== domain || !merchant.domains.includes(domain)) {
             return fail(c, 422, "VALIDATION_FAILED", "domainName is not this payment's verified domain");
@@ -376,7 +377,7 @@ export function createMockGateway(options: MockGatewayOptions) {
         const session = sessionFromBearer(c);
         if ("error" in session) return session.error;
         const { record } = session;
-        const intentRecord = store.intents.get(record.intentId)!;
+        const intentRecord = must(store.intents.get(record.intentId), "intent");
         const intent = intentRecord.intent;
 
         // A session pays once. A retry of the same request is answered above, from the idempotency record.
@@ -425,7 +426,7 @@ export function createMockGateway(options: MockGatewayOptions) {
         if (!record) return fail(c, 401, "UNAUTHORIZED", "A valid session token is required");
         const paymentId = store.paymentsBySession.get(record.token);
         if (!paymentId) return fail(c, 404, "NOT_FOUND", "No payment has been made with this session");
-        return c.json(store.payments.get(paymentId)!.payment);
+        return c.json(must(store.payments.get(paymentId), "payment").payment);
     });
 
     // ---------------------------------------------------------------- helpers
@@ -451,7 +452,7 @@ export function createMockGateway(options: MockGatewayOptions) {
 
     // G19: webhooks are signed over the timestamp and the exact body.
     async function sendWebhook(merchantId: string, payment: PaymentResponse) {
-        const merchant = merchants.get(merchantId)!;
+        const merchant = must(merchants.get(merchantId), "merchant");
         const event: WebhookEvent<PaymentResponse> = {
             id: newId("evt"),
             type: `payment.${payment.status.toLowerCase()}`,
@@ -477,6 +478,12 @@ export function createMockGateway(options: MockGatewayOptions) {
 }
 
 export type MockGateway = ReturnType<typeof createMockGateway>;
+
+/** Internal records always point at each other; a missing one is a bug, reported as a 500. */
+function must<T>(value: T | undefined, what: string): T {
+    if (value === undefined) throw new Error(`Mock gateway state is inconsistent: no ${what}`);
+    return value;
+}
 
 function bearer(c: Context): string | undefined {
     const header = c.req.header("Authorization");

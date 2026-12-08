@@ -26,7 +26,7 @@ describe("HttpClient error messages", () => {
             new Response(JSON.stringify({ message: "Unknown clientSecret pi_1_secret_abcDEF123 sent as Bearer pi_1_secret_abcDEF123" }), { status: 401 }),
         );
         const client = new HttpClient({ environment: "sandbox", baseUrl: "https://gateway.example.com", fetchImpl, maxRetries: 0 });
-        const error = await client.request({ method: "POST", path: "/v1/session" }).catch((e: Error) => e);
-        expect(String((error as Error).message)).not.toContain("abcDEF123");
+        const error = await client.request({ method: "POST", path: "/v1/session" }).catch((e: unknown) => e);
+        expect((error as Error).message).not.toContain("abcDEF123");
     });
 });

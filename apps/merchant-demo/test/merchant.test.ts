@@ -8,12 +8,12 @@ const ORIGIN = "https://shop.example";
 
 function setup() {
     const merchant = createTestMerchant({ webhookUrl: "https://merchant.test/webhooks" });
-    // Deliver the mock's webhooks straight into the merchant app.
-    let merchantApp: ReturnType<typeof createMerchantApp>["app"];
+    // Deliver the mock's webhooks straight into the merchant app, which is created below.
+    const target: { app?: ReturnType<typeof createMerchantApp>["app"] } = {};
     const gateway = createMockGateway({
         merchants: [merchant],
         deliverWebhook: async (_url, body, headers) => {
-            await merchantApp.request("/webhooks", { method: "POST", body, headers });
+            await target.app!.request("/webhooks", { method: "POST", body, headers });
         },
     });
     const shop = createMerchantApp({
@@ -23,7 +23,7 @@ function setup() {
         origin: ORIGIN,
         fetch: inProcessFetch(gateway),
     });
-    merchantApp = shop.app;
+    target.app = shop.app;
     return { gateway, merchant, shop, browser: inProcessFetch(gateway, { origin: ORIGIN }) };
 }
 

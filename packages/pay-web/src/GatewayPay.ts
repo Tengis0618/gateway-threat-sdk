@@ -15,7 +15,6 @@ import {
     type MerchantSession,
     type PaymentIntentSummary,
     type PaymentResponse,
-    type ApplePayMerchantSession,
 } from "@gateway/pay-core";
 
 import { canMakeApplePayments } from "./applepay/canMakePayments";
@@ -150,7 +149,7 @@ export class GatewayPay {
             }
             apSession = new window.ApplePaySession(APPLE_PAY_VERSION, buildApplePayRequest(claimed.session, claimed.options));
         } catch (err) {
-            return Promise.reject(err);
+            return Promise.reject(toError(err));
         }
 
         this.active = true;
@@ -166,7 +165,8 @@ export class GatewayPay {
         return new Promise<PaymentResponse>((resolve, reject) => {
             //apple validate merchant -> proxy to backend
             apSession.onvalidatemerchant = (event: ApplePayJS.ApplePayValidateMerchantEvent) => {
-                (async () => {
+                // Errors are handled inside; Apple Pay's callbacks can't await.
+                void (async () => {
                     try {
                         // Only forward Apple's own validation hosts; the gateway checks again.
                         if (!isApplePayValidationUrl(event.validationURL)) {
@@ -182,17 +182,17 @@ export class GatewayPay {
                                 displayName: session.displayName,
                             },
                         });
-                        const validation = validateResponse(merchantValidationSchema, raw, "merchant session") as ApplePayMerchantSession;
+                        const validation = validateResponse(merchantValidationSchema, raw, "merchant session");
                         apSession.completeMerchantValidation(JSON.parse(validation.merchantSession));
                     } catch (err) {
                         apSession.abort();
-                        reject(err);
+                        reject(toError(err));
                     }
                 })();
             };
 
             apSession.onpaymentauthorized = (event: ApplePayJS.ApplePayPaymentAuthorizedEvent) => {
-                (async () => {
+                void (async () => {
                     try {
                         // The sheet can stay open past the session's expiry; don't send an expired session.
                         if (this.isExpired(session)) {
@@ -213,7 +213,7 @@ export class GatewayPay {
                         resolve(response);
                     } catch (err) {
                         apSession.completePayment({ status: window.ApplePaySession.STATUS_FAILURE });
-                        reject(err);
+                        reject(toError(err));
                     }
                 })();
             };
@@ -262,4 +262,9 @@ export class GatewayPay {
             }
         }
     }
+}
+
+/** Promise rejections are always Errors; anything else is wrapped, keeping the original as the cause. */
+function toError(err: unknown): Error {
+    return err instanceof Error ? err : new GatewayError(ErrorCode.Internal, "Unexpected error", undefined, undefined, err);
 }

@@ -54,7 +54,7 @@ function installMockApplePaySession() {
     currentSession = undefined;
     const proxy = new Proxy(MockApplePaySession, {
         construct(target, args: [number, ApplePayJS.ApplePayPaymentRequest]) {
-            const inst = new (target as typeof MockApplePaySession)(...args);
+            const inst = new (target)(...args);
             currentSession = inst;
             return inst;
         },
@@ -115,7 +115,7 @@ function sdkWith(fetchImpl: ReturnType<typeof vi.fn>) {
         environment: "sandbox",
         baseUrl: "https://gateway.example.com",
         domainName: "shop.example",
-        fetch: fetchImpl as unknown as typeof fetch,
+        fetch: fetchImpl,
     });
 }
 
@@ -125,9 +125,9 @@ function headersOf(call: unknown[]): Record<string, string> {
 
 /** Drives the sheet through validation and authorisation. */
 async function authorizeThroughSheet() {
-    await vi.waitFor(() => expect(currentSession!.begin).toHaveBeenCalled());
+    await vi.waitFor(() => { expect(currentSession!.begin).toHaveBeenCalled(); });
     currentSession!.triggerValidateMerchant();
-    await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
+    await vi.waitFor(() => { expect(currentSession!.completeMerchantValidation).toHaveBeenCalled(); });
     currentSession!.triggerPaymentAuthorized();
 }
 
@@ -202,8 +202,7 @@ describe("GatewayPay (web)", () => {
 
             const promise = sdk.authorize(prepared);
             await authorizeThroughSheet();
-            await vi.waitFor(() =>
-                expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_SUCCESS }),
+            await vi.waitFor(() => { expect(currentSession!.completePayment).toHaveBeenCalledWith({ status: MockApplePaySession.STATUS_SUCCESS }); },
             );
 
             await expect(promise).resolves.toEqual(paymentResponse);
@@ -372,7 +371,7 @@ describe("GatewayPay (web)", () => {
                 environment: "sandbox",
                 baseUrl: "https://gateway.example.com",
                 domainName: "shop.example",
-                fetch: fetchImpl as unknown as typeof fetch,
+                fetch: fetchImpl,
                 now: () => clock.now,
             });
         }
@@ -393,7 +392,7 @@ describe("GatewayPay (web)", () => {
             const sdk = sdkAt(clock, fetchImpl);
             const promise = sdk.authorize(await sdk.preparePayment({ clientSecret }));
             currentSession!.triggerValidateMerchant();
-            await vi.waitFor(() => expect(currentSession!.completeMerchantValidation).toHaveBeenCalled());
+            await vi.waitFor(() => { expect(currentSession!.completeMerchantValidation).toHaveBeenCalled(); });
 
             clock.now = start + 11 * 60_000;
             currentSession!.triggerPaymentAuthorized();
