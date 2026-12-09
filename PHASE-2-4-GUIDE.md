@@ -40,6 +40,13 @@ swift test
 
 ## Phase 2: Main fixes
 
+**Status: complete.** Each step landed on its own branch (`phase2/2.0-quick-fixes` through `phase2/2.5-transport`, then `phase2/docs`), stacked in order. T1-T13 are `Mitigated` in the threat model, each with the tests that cover it. Decisions made on the way:
+
+- `PENDING` fails the sheet and resolves with the `PENDING` response, as suggested below.
+- The web API is `preparePayment()` then `authorize()`, because Safari only opens the sheet directly inside a click.
+- A merchant server helper package, `@gateway/pay-server`, was added for intents and webhooks.
+- The mock also got CORS, a basic rate limit and a body size limit, so the Mock column in the gateway requirements is accurate.
+
 Work through the steps in order. Step 2.0 doesn't depend on the new payment model, so it comes first.
 
 ### Step 2.0: Quick fixes
@@ -142,9 +149,13 @@ Certificate pinning stays out of v0.1, as [ADR 0002](docs/security/adr/0002-no-c
 
 ### Step 3.1: Fix lint
 
+**Status: done** on `phase3/3.1-lint` (not committed yet).
+
 Add an ESLint flat config to `packages/core` that uses `tooling/eslint/index.js`, and add `eslint`, `@eslint/js` and `typescript-eslint` as dependencies. Add `lint` scripts to the other packages.
 
 ### Step 3.2: Complete the security tests
+
+**Status: done** on `phase3/3.1-lint` (not committed yet): fast-check property tests in `packages/core/src/__tests__/properties.test.ts`, seeded randomized Swift tests in `PropertyTests.swift`, and `pnpm check:threat-model`, which fails if a threat isn't traced to existing tests. The Playwright browser test is left optional; see the note below the table.
 
 Every threat needs a passing test or a documented reason it can't have one.
 
@@ -157,7 +168,11 @@ Every threat needs a passing test or a documented reason it can't have one.
 
 Add `fast-check` property tests for amount conversion and validation.
 
+A Playwright test in WebKit would add a real browser engine, real CORS and the example page's own wiring, but no real Apple Pay sheet, since the simulator would still stand in for it. Add it when the example page becomes part of what you ship or demo publicly, as a single smoke test run in CI.
+
 ### Step 3.3: Add CI
+
+**Status: done** on `phase3/3.1-lint` (not committed yet). The workflows, the repository settings they need, and how to run each check locally are in [docs/ci.md](docs/ci.md). The settings in its "Setup" section have to be done by hand on GitHub.
 
 Pin every action to a commit SHA and set minimal `permissions`.
 
@@ -191,7 +206,7 @@ The clean snapshot is already done, so this phase needs no history rewrite. It o
 ### Step 4.1: Tidy the code
 
 - Set one version number everywhere. Packages say `1.0.0`, and the iOS `X-Sdk-Version` header says `2.0.0`.
-- Remove unused code: `Retry.swift` unless Step 2.4 uses it, and `MerchantValidator.swift`.
+- `Retry.swift` is now used and `MerchantValidator.swift` was removed in Phase 2.
 - Remove the unused `NativeModule` import in `packages/pay-react-native/src/index.ts`.
 - Update the outdated `apps/example-ios/README.md` and `apps/example-rn/README.md`.
 

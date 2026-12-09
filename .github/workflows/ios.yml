@@ -1,0 +1,42 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/pay-ios/**"
+      - "packages/pay-react-native/ios/**"
+      - "fixtures/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "packages/pay-ios/**"
+      - "packages/pay-react-native/ios/**"
+      - "fixtures/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift:
+    name: Swift tests and iOS build
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/pay-ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      # macOS host: unit, contract and property tests (reads fixtures/contract).
+      - run: swift test
+      # What apps actually link.
+      - run: xcodebuild -scheme GatewayPaySDK -destination 'generic/platform=iOS Simulator' build

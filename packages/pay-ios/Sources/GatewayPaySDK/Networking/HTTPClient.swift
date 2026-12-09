@@ -3,70 +3,91 @@ import Foundation
 final class HTTPClient {
     static let defaultHeaderPrefix = "X-Pay"
 
-    private let apiKey: String
     private let baseURL: URL
     private let headerPrefix: String
     private let session: URLSession
+    private let log: LogSink
+    private let retryAttempts: Int
+    private let retryBaseDelayMs: Double
     private let decoder = JSONDecoder.gateway
     private let encoder = JSONEncoder.gateway
 
-    init(apiKey: String,
-         baseURL: URL,
+    init(baseURL: URL,
          headerPrefix: String = HTTPClient.defaultHeaderPrefix,
-         session: URLSession = .shared) {
-        self.apiKey = apiKey
+         session: URLSession = .shared,
+         log: @escaping LogSink = Logger.networkSink,
+         retryAttempts: Int = 3,
+         retryBaseDelayMs: Double = 250) {
         self.baseURL = baseURL
         self.headerPrefix = headerPrefix
         self.session = session
+        self.log = log
+        self.retryAttempts = retryAttempts
+        self.retryBaseDelayMs = retryBaseDelayMs
     }
 
-    func openSession() async throws -> MerchantSession {
-        try await post(path: Endpoints.session, body: EmptyBody())
+    /// Exchanges the single-use clientSecret for a short-lived session.
+    func openSession(clientSecret: String) async throws -> MerchantSession {
+        try await send("POST", path: Endpoints.session, body: EmptyBody(), credential: clientSecret)
     }
 
-    func validateMerchant(validationURL: URL,
-                          domain: String,
-                          displayName: String) async throws -> ApplePayMerchantSession {
-        try await post(
-            path: Endpoints.validateMerchant,
-            body: ValidateMerchantRequest(
-                validationURL: validationURL.absoluteString,
-                domainName: domain,
-                displayName: displayName
-            )
-        )
-    }
-
-    func authorize(request: PaymentRequest,
-                   token: ApplePayToken,
-                   sessionToken: String) async throws -> PaymentResponse {
-        try await post(
+    /// Sends only the token: the gateway takes the amount from the intent.
+    func authorize(token: ApplePayToken, sessionToken: String, idempotencyKey: String) async throws -> PaymentResponse {
+        try await send(
+            "POST",
             path: Endpoints.payments,
-            body: AuthorizeBody(
-                request: request,
-                token: token,
-                sessionToken: sessionToken
-            ),
-            idempotencyKey: request.idempotencyKey ?? UUID().uuidString
+            body: AuthorizeBody(token: token),
+            credential: sessionToken,
+            idempotencyKey: idempotencyKey
         )
     }
 
-    private func post<B: Encodable, R: Decodable>(
+    /// The payment made with this session, or nil when there is none. Used after a lost response.
+    func paymentForSession(sessionToken: String) async throws -> PaymentResponse? {
+        do {
+            let response: PaymentResponse = try await send("GET", path: Endpoints.sessionPayment, body: EmptyBody?.none, credential: sessionToken)
+            return response
+        } catch let error as GatewayError where error.httpStatus == 404 {
+            return nil
+        }
+    }
+
+    /// Retries network errors and timeouts. The Idempotency-Key is fixed before the first attempt,
+    /// so every retry is the same request and the gateway can't charge twice.
+    private func send<B: Encodable, R: Decodable>(
+        _ method: String,
         path: String,
-        body: B,
+        body: B?,
+        credential: String,
         idempotencyKey: String? = nil
     ) async throws -> R {
+        let key = method == "GET" ? nil : (idempotencyKey ?? UUID().uuidString)
+        return try await Retry.withBackoff(maxAttempts: retryAttempts, baseDelayMs: retryBaseDelayMs) {
+            try await self.sendOnce(method, path: path, body: body, credential: credential, idempotencyKey: key)
+        }
+    }
+
+    private func sendOnce<B: Encodable, R: Decodable>(
+        _ method: String,
+        path: String,
+        body: B?,
+        credential: String,
+        idempotencyKey: String?
+    ) async throws -> R {
         var req = URLRequest(url: baseURL.appendingPathComponent(path))
-        req.httpMethod = "POST"
-        req.setValue("Bearer \(apiKey)",        forHTTPHeaderField: "Authorization")
+        req.httpMethod = method
+        req.setValue("Bearer \(credential)",    forHTTPHeaderField: "Authorization")
         req.setValue("application/json",        forHTTPHeaderField: "Content-Type")
         req.setValue("application/json",       forHTTPHeaderField: "Accept")
         req.setValue("GatewayPaySDK-iOS/2.0.0", forHTTPHeaderField: "X-Sdk-Version")
         req.setValue("@Gateway/pay-core",       forHTTPHeaderField: "\(headerPrefix)-Gateway")
         req.setValue("1.0.0",                   forHTTPHeaderField: "\(headerPrefix)-Version")
-        req.setValue(idempotencyKey ?? UUID().uuidString,
-                     forHTTPHeaderField: "Idempotency-Key")
-        req.httpBody = try encoder.encode(body)
+        if let idempotencyKey {
+            req.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key")
+        }
+        if let body {
+            req.httpBody = try encoder.encode(body)
+        }
 
         let data: Data
         let response: URLResponse
@@ -86,7 +107,8 @@ final class HTTPClient {
         do {
             return try decoder.decode(R.self, from: data)
         } catch {
-            Logger.net.error("decode failed \(req.url?.absoluteString ?? "-", privacy: .public): \(String(describing: error), privacy: .public)")
+            // The decoding error can quote response values, so only the location is logged.
+            log("decode failed \(Self.describe(req)) HTTP \(http.statusCode)")
             throw GatewayError(
                 code: .internalError,
                 message: "Failed to decode response",
@@ -96,27 +118,13 @@ final class HTTPClient {
         }
     }
 
+    /// Logs a failed response without headers or body, which can carry tokens or personal data.
     private func logFailure(request: URLRequest, response: HTTPURLResponse, body: Data) {
+        let requestId = response.value(forHTTPHeaderField: "X-Request-Id") ?? "-"
+        log("HTTP \(response.statusCode) \(Self.describe(request)) request_id=\(requestId)")
+    }
 
-        var sent = request.allHTTPHeaderFields ?? [:]
-
-        if let auth = sent["Authorization"] { sent["Authorization"] = Logger.redact(auth) }
-
-        let received = response.allHeaderFields.map { "\($0.key): \($0.value)" }.sorted()
-
-        let text = String(data: body.prefix(1000), encoding: .utf8) ?? "<\(body.count) bytes>"
-
-        Logger.net.error("""
-
-            HTTP \(response.statusCode, privacy: .public) \(request.httpMethod ?? "-", privacy: .public) \(request.url?.absoluteString ?? "-", privacy: .public)
-
-            sent: \(String(describing: sent), privacy: .public)
-
-            received: \(received.joined(separator: " | "), privacy: .public)
-
-            body: \(text, privacy: .public)
-
-            """)
-
+    private static func describe(_ request: URLRequest) -> String {
+        "\(request.httpMethod ?? "-") \(request.url?.path ?? "-")"
     }
 }

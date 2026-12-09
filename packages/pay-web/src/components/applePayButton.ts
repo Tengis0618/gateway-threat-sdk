@@ -1,5 +1,5 @@
-import type { PaymentRequest, PaymentResponse } from "@gateway/pay-core";
-import type { GatewayPay } from "../GatewayPay";
+import type { PaymentResponse } from "@gateway/pay-core";
+import type { GatewayPay, PreparedPayment } from "../GatewayPay";
 import { getApplePayCapabilities, shouldShowApplePayButton } from "../applepay/canMakePayments";
 
 export type ApplePayButtonStyle = "black" | "white" | "white-outline";
@@ -26,7 +26,8 @@ export type ApplePayButtonType =
 export interface ApplePayButtonOptions {
 
     sdk: GatewayPay;
-    request: PaymentRequest | (() => PaymentRequest);
+    /** Prepared with `sdk.preparePayment()` before the button is shown. */
+    payment: PreparedPayment | (() => PreparedPayment);
     merchantIdentifier: string;
     style?: ApplePayButtonStyle;
     type?: ApplePayButtonType;
@@ -66,9 +67,9 @@ export function loadApplePaySDK(): Promise<void> {
 
             : new Promise((resolve, reject) => {
 
-                  existing.addEventListener("load", () => resolve());
+                  existing.addEventListener("load", () => { resolve(); });
 
-                  existing.addEventListener("error", () => reject(new Error("Apple Pay SDK failed to load")));
+                  existing.addEventListener("error", () => { reject(new Error("Apple Pay SDK failed to load")); });
 
               });
 
@@ -92,7 +93,7 @@ export function loadApplePaySDK(): Promise<void> {
 
         });
 
-        script.addEventListener("error", () => reject(new Error("Apple Pay SDK failed to load")));
+        script.addEventListener("error", () => { reject(new Error("Apple Pay SDK failed to load")); });
 
         document.head.appendChild(script);
 
@@ -126,11 +127,15 @@ export function loadApplePaySDK(): Promise<void> {
 
  * await loadApplePaySDK();
 
+ * const { clientSecret } = await fetch("/checkout", { method: "POST" }).then((r) => r.json());
+
+ * const payment = await pay.preparePayment({ clientSecret });
+
  * const btn = await createApplePayButton({
 
  *     sdk: pay,
 
- *     request: { reference: "ORDER-1", total: {...}, countryCode: "US" },
+ *     payment,
 
  *     merchantIdentifier: "merchant.com.example.pay",
 
@@ -168,15 +173,14 @@ export async function createApplePayButton(
 
     button.setAttribute("locale", opts.locale ?? "en-US");
 
-    button.addEventListener("click", async () => {
+    async function onClick(): Promise<void> {
 
-        const request =
-
-            typeof opts.request === "function" ? opts.request() : opts.request;
+        // No await before authorize(): Safari requires the sheet to open inside the click.
+        const payment = typeof opts.payment === "function" ? opts.payment() : opts.payment;
 
         try {
 
-            const response = await opts.sdk.authorize(request);
+            const response = await opts.sdk.authorize(payment);
 
             opts.onSuccess?.(response);
 
@@ -204,6 +208,11 @@ export async function createApplePayButton(
 
         }
 
+    }
+
+    // onClick handles its own errors; the listener can't await it.
+    button.addEventListener("click", () => {
+        void onClick();
     });
 
     return button;

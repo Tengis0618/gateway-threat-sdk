@@ -2,13 +2,14 @@
 
 This document describes how Gateway Pay SDK handles payment authorization today, the architecture it is moving to, and where trust changes hands. Threats and mitigations are in [THREAT-MODEL.md](THREAT-MODEL.md). Controls a real gateway must provide are in [GATEWAY-REQUIREMENTS.md](GATEWAY-REQUIREMENTS.md).
 
-**Status:** the [current architecture](#current-architecture) is what the code does now. The [target architecture](#target-architecture) is planned for v0.1 and is not implemented yet.
+**Status:** the [target architecture](#target-architecture) is implemented in the SDKs, `@gateway/pay-server` and the mock gateway (Phase 2). The [current architecture](#current-architecture-before-phase-2) section describes the earlier design, kept for the threat model's history. A real gateway must still meet [GATEWAY-REQUIREMENTS.md](GATEWAY-REQUIREMENTS.md).
 
 ## Scope
 
 In scope:
 - `packages/core`, `packages/pay-web`, `packages/pay-react-native`, `packages/pay-ios`
-- A reference mock gateway, planned as `apps/mock-gateway`
+- `packages/pay-server`, the merchant server helpers
+- The reference mock gateway in `apps/mock-gateway`, and the merchant demo in `apps/merchant-demo`
 - Example apps, CI and the release process
 
 Out of scope:
@@ -29,7 +30,7 @@ Out of scope:
 
 The merchant page and app run on hardware the customer controls. Anything they hold can be read, and any request they send can be altered.
 
-## Current architecture
+## Current architecture (before Phase 2)
 
 ```mermaid
 sequenceDiagram

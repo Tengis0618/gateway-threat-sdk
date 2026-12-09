@@ -5,8 +5,8 @@ const path = require("path");
 
 const root = path.resolve(__dirname, "..");
 const keys = [
-    "GATEWAY_API_KEY",
     "GATEWAY_ENVIRONMENT",
+    "GATEWAY_MERCHANT_URL",
     "GATEWAY_BASE_URL",
     "GATEWAY_HEADER_PREFIX",
     "GATEWAY_WEB_CHECKOUT_URL",

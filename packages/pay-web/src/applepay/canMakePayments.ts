@@ -7,7 +7,7 @@ export function canMakeApplePayments(): boolean {
     if (!ap) return false;
     try {
         return ap.canMakePayments();
-    } catch ( err ) {
+    } catch {
         return false;
     }
 }

@@ -1,78 +1,129 @@
 # Gateway Pay SDK — Merchant Integration Guide
 
-How to accept Apple Pay through your payment gateway on the **web**, in a **native iOS app** and in a **React Native app**. For building and developing the SDK itself, see [Developer-Doc.md](Developer-Doc.md).
+How to accept Apple Pay through your payment gateway on the **web**, in a **native iOS app** and in a **React Native app**. For building and developing the SDK itself, see [Developer-Doc.md](Developer-Doc.md). For the security design, see [docs/security/](docs/security/).
 
 ## Contents
 
 1. [How it works](#1-how-it-works)
 2. [Before you start](#2-before-you-start)
-3. [The payment request and response](#3-the-payment-request-and-response)
+3. [Your server — `@gateway/pay-server`](#3-your-server--gatewaypay-server)
 4. [Web — `@gateway/pay-web`](#4-web--gatewaypay-web)
 5. [iOS — `GatewayPaySDK`](#5-ios--gatewaypaysdk)
 6. [React Native — `@gateway/pay-react-native`](#6-react-native--gatewaypay-react-native)
-7. [Errors](#7-errors)
-8. [Testing](#8-testing)
-9. [Go-live checklist](#9-go-live-checklist)
+7. [The payment response](#7-the-payment-response)
+8. [Errors](#8-errors)
+9. [Testing](#9-testing)
+10. [Go-live checklist](#10-go-live-checklist)
 
 ---
 
 ## 1. How it works
 
-Your app never talks to Apple's payment servers or handles card data. The SDK opens a short session with the gateway, shows the Apple Pay sheet, and hands the encrypted Apple Pay token to the gateway, which decrypts and processes it.
+Your server decides what the customer pays; the browser or app never does. Your server creates a **payment intent** with a fixed amount and gets back a single-use `clientSecret`. The client SDK exchanges that for a short-lived session, shows the Apple Pay sheet and sends the encrypted token to the gateway. Your server then confirms the result from a signed webhook.
 
 ```
-Your page/app ── SDK ──► POST /v1/session            (gateway returns merchant ID, networks, session token)
-                     ──► Apple Pay sheet
-                     ──► POST /v1/validate-merchant  (web only — gateway asks Apple to validate your domain)
-                     ──► customer approves (Face ID / Touch ID)
-                     ──► POST /v1/payments           (encrypted token → gateway → PaymentResponse)
+Your server ──(secret key)──► POST /v1/payment-intents   amount, currency, reference, your origin
+            ◄── clientSecret (single-use, expires in 15 minutes)
+Your page/app ── SDK ──► POST /v1/session              clientSecret → session token, the intent's amount
+                     ──► POST /v1/validate-merchant    web only: the gateway asks Apple to validate your domain
+                     ──► Apple Pay sheet → customer approves
+                     ──► POST /v1/payments              encrypted token only, never an amount
+Gateway ──(signed webhook)──► your server              fulfil the order here
 ```
+
+Your app never handles card data. The SDK's result is for showing the customer what happened; **fulfil orders only from the webhook or a server-side lookup.**
 
 ## 2. Before you start
 
 Get the following from your gateway provider:
 
-| Item | Example | Used for |
+| Item | Keep it | Used for |
 |---|---|---|
-| Sandbox API key | `pk_sandbox_…` | Testing against UAT |
-| Production API key | issued at go-live | Live payments |
-| Apple merchant ID | the `appleMerchantId` the gateway returns | Web capability checks; iOS entitlement |
-| Gateway base URL | one for sandbox and one for production, e.g. `https://gateway.example.com/sdk/applepay` | `baseUrl` / `baseURL` option |
+| Secret key | On your server only | Creating intents and reading payments |
+| Webhook secret | On your server only | Verifying webhooks |
+| Apple merchant ID | Anywhere | The `appleMerchantId` the gateway returns; iOS entitlement; web capability checks |
+| Gateway base URL | Anywhere | One for sandbox and one for production, e.g. `https://gateway.example.com/sdk/applepay` |
 
-Keep API keys out of source control (environment files, xcconfig, CI secrets) and never commit them.
+Give your gateway provider every **origin** your checkout runs on (e.g. `https://shop.example`), and the URL where it should send webhooks.
 
-**Amounts are integers in minor units.** `amount: 1000` with `currency: "MNT"` is ₮10.00. The SDK converts to Apple Pay's decimal format for you.
+Never put the secret key or webhook secret in a browser, an app, or source control. There is no key in the client SDKs: they only ever receive a `clientSecret`, which works for one payment for a few minutes.
 
-## 3. The payment request and response
+**Amounts are integers in minor units**, in the currency's own decimal places: `450` USD is $4.50, `500` JPY is ¥500, and `1500` KWD is 1.500 KD. The SDKs convert them for Apple Pay.
 
-The same shape is used on every platform.
+---
 
-### PaymentRequest
+## 3. Your server — `@gateway/pay-server`
 
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `reference` | string (1–64) | ✓ | Your order ID; shown in the gateway |
-| `total` | `{ currency, amount }` | ✓ | ISO-4217 currency (e.g. `MNT`), integer minor units |
-| `countryCode` | string (2) | ✓ | Merchant country, e.g. `MN` |
-| `description` | string (≤ 280) | | |
-| `lineItems` | `[{ label, amount, type? }]` | | `type`: `final` (default) or `pending` |
-| `supportedNetworks` | `visa`, `mastercard`, `amex`, `discover`, `interac`, `jcb`, `unionpay`, `mada`, `elo` | | Defaults to the networks the gateway returns — leave unset unless you must restrict |
-| `supportedCountries` | string[] | | Restrict card issuing countries |
-| `requiredBillingContactFields` / `requiredShippingContactFields` | `postalAddress`, `name`, `phoneNumber`, `emailAddress` | | |
-| `idempotencyKey` | UUID | | Generated by the SDK if omitted; set it yourself to make retries of the same order safe |
-| `metadata` | `{ [key]: string }` | | Free-form data stored with the payment |
+Node 20.10 or newer.
 
-### PaymentResponse
+```bash
+npm install @gateway/pay-server
+```
+
+### 3.1 Create a payment intent
+
+Build the total from **your own prices**. Ignore any amount the browser sends.
+
+```ts
+import { GatewayServerClient } from "@gateway/pay-server";
+
+const gateway = new GatewayServerClient({
+    baseUrl: process.env.GATEWAY_URL!,
+    secretKey: process.env.GATEWAY_SECRET_KEY!,
+});
+
+app.post("/checkout", async (req, res) => {
+    const cart = await loadCart(req.session.cartId);          // your data, your prices
+    const intent = await gateway.createPaymentIntent({
+        reference: cart.orderId,
+        total: { currency: "USD", amount: cart.totalMinor },
+        lineItems: cart.items.map((i) => ({ label: i.name, amount: i.totalMinor })), // must add up to the total
+        countryCode: "US",
+        origin: "https://shop.example",                       // the only origin allowed to pay it
+    });
+    await saveOrder(cart.orderId, { intentId: intent.id, status: "awaiting_payment" });
+    res.json({ clientSecret: intent.clientSecret });
+});
+```
 
 | Field | Notes |
 |---|---|
-| `id` | Gateway payment ID |
-| `status` | `AUTHORIZED`, `CAPTURED`, `PENDING`, `DECLINED`, `FAILED` |
-| `reference`, `total` | Echo of the request |
-| `authorizedAt` | ISO timestamp |
-| `authorizationCode` | When authorized |
-| `declineReason` | When declined |
-| `environment` | `sandbox` or `production` |
+| `reference` | Your order ID, 1-64 characters |
+| `total` | `{ currency, amount }`: upper-case ISO 4217 code, integer minor units |
+| `lineItems` | Up to 50 `{ label, amount, type? }`; their amounts must add up to `total.amount` |
+| `countryCode` | Your country, upper-case ISO 3166, e.g. `US` |
+| `origin` | One of the origins registered with your gateway provider |
+| `description`, `metadata` | Optional. `metadata`: up to 20 keys of up to 40 characters, values up to 500 |
+
+### 3.2 Confirm the payment from the webhook
+
+Read the **raw** request body and verify it before parsing. Re-serialised JSON won't match the signature.
+
+```ts
+import { verifyWebhook, WebhookVerificationError } from "@gateway/pay-server";
+import type { PaymentResponse } from "@gateway/pay-core";
+
+app.post("/webhooks/gateway", express.raw({ type: "application/json" }), async (req, res) => {
+    try {
+        const event = verifyWebhook<PaymentResponse>(
+            req.body.toString("utf8"),
+            req.header("X-Pay-Signature"),
+            process.env.GATEWAY_WEBHOOK_SECRET!,
+        );
+        if (event.data.status === "AUTHORIZED" || event.data.status === "CAPTURED") {
+            await fulfil(event.data.intentId, event.data.id);
+        }
+        res.sendStatus(200);
+    } catch (err) {
+        if (err instanceof WebhookVerificationError) return res.sendStatus(400);
+        throw err;
+    }
+});
+```
+
+`verifyWebhook` rejects a signature made with another secret, a changed body, and anything older than 5 minutes. During secret rotation it accepts any matching `v1=` signature in the header.
+
+To check a payment directly, call `gateway.retrievePayment(paymentId)` or `gateway.retrievePaymentIntent(intentId)`.
 
 ---
 
@@ -80,30 +131,28 @@ The same shape is used on every platform.
 
 ### 4.1 Requirements
 
-- Your checkout page is served over **HTTPS** from a domain that is **registered and verified** for Apple Pay (§4.2). `localhost` and unverified domains cannot complete a payment.
-- Customers use Safari on macOS/iOS, or another browser that supports Apple Pay JS.
-- The gateway must accept browser requests from your origin (CORS). Give your gateway provider every origin that will call the SDK.
+- Your checkout page is served over **HTTPS** from a domain that is **registered and verified** for Apple Pay (§4.2). `localhost` and unverified domains can't complete a real payment.
+- Customers use Safari on macOS or iOS, or another browser that supports Apple Pay JS.
+- Your page's origin is registered with the gateway (§2), which only answers browser requests from registered origins.
 
 ### 4.2 Domain verification (one time per domain)
 
-Apple only lets the gateway start a payment session for domains verified under its merchant ID. Each domain and subdomain is verified separately (`shop.example.mn` and `www.example.mn` are two domains).
+Apple only lets the gateway start a payment session for domains verified under its merchant ID. Each domain and subdomain is verified separately (`shop.example` and `www.shop.example` are two domains).
 
-1. **Request the domain association file** from your gateway provider for each domain you will take payments on. It is specific to the gateway's merchant ID — a file from another provider or another merchant ID will not work.
+1. **Request the domain association file** from your gateway provider for each domain you take payments on. It is specific to the gateway's merchant ID.
 2. **Host it** at exactly:
    ```
    https://<your-domain>/.well-known/apple-developer-merchantid-domain-association
    ```
-   - The file name has **no extension** (not `.txt`).
-   - Serve the file content unchanged, with HTTP **200**.
-   - No redirects, no login, no IP allow-listing — Apple's servers fetch it from the public internet.
+   - The file name has **no extension**.
+   - Serve the content unchanged, with HTTP **200**: no redirects, no login, no IP allow-listing. Apple fetches it from the public internet.
    - A valid, publicly trusted TLS certificate is required.
 3. **Check it** from outside your network:
    ```bash
    curl -i https://<your-domain>/.well-known/apple-developer-merchantid-domain-association
    ```
-   Expect `HTTP 200` and the file content straight away.
-4. **Tell your gateway provider** the domain so they register and verify it with Apple and add it to the gateway's allowed domains.
-5. **Leave the file in place.** Apple re-checks verified domains periodically; removing it later breaks payments.
+4. **Tell your gateway provider** the domain, so they verify it with Apple and add it to your verified domains. The gateway only validates a payment for the domain of the intent's `origin`, and only if that domain is verified.
+5. **Leave the file in place.** Apple re-checks verified domains periodically.
 
 ### 4.3 Install
 
@@ -111,89 +160,74 @@ Apple only lets the gateway start a payment session for domains verified under i
 npm install @gateway/pay-web @gateway/pay-core
 ```
 
-(`pnpm add` / `yarn add` work the same way.)
-
 ### 4.4 Content Security Policy
 
 If your site sets a CSP, allow:
 
-- `script-src https://applepay.cdn-apple.com` — Apple's button script loaded by `loadApplePaySDK()`
-- `connect-src https://gateway.example.com` (your gateway host) — gateway API calls
+- `script-src https://applepay.cdn-apple.com`: Apple's button script, loaded by `loadApplePaySDK()`
+- `connect-src https://gateway.example.com`: your gateway host
 
-### 4.5 Integrate with the ready-made button (recommended)
+A strict CSP matters here: any script on your checkout page can call the SDK. Keep third-party scripts off the checkout page where you can.
+
+### 4.5 Integrate
+
+Payment happens in two steps, because Safari only opens the Apple Pay sheet directly inside a click handler, with no network call first:
+
+1. **Before the click**, get a `clientSecret` from your server and call `preparePayment()`.
+2. **In the click handler**, call `authorize()` straight away, with no `await` before it.
 
 ```ts
 import { GatewayPay, loadApplePaySDK, createApplePayButton } from "@gateway/pay-web";
 import type { PaymentResponse } from "@gateway/pay-core";
 
 const pay = new GatewayPay({
-    apiKey: import.meta.env.VITE_GATEWAY_API_KEY,         // your sandbox / production key
-    environment: "sandbox",                               // "production" when live
-    baseUrl: import.meta.env.VITE_GATEWAY_BASE_URL,       // required; there is no default host
-    // domainName defaults to window.location.hostname — must be a verified domain
+    environment: "sandbox",                          // "production" when live
+    baseUrl: "https://gateway.example.com/sdk/applepay", // required; HTTPS only
+    // domainName defaults to window.location.hostname
 });
 
 await loadApplePaySDK(); // registers Apple's <apple-pay-button> element
 
+const { clientSecret } = await fetch("/checkout", { method: "POST" }).then((r) => r.json());
+const payment = await pay.preparePayment({ clientSecret });
+// payment.intent.total is the amount your server set, for display.
+
 const button = await createApplePayButton({
     sdk: pay,
+    payment,
     merchantIdentifier: "<appleMerchantId from your gateway provider>",
-    request: () => ({
-        reference: order.id,
-        total: { currency: "MNT", amount: order.totalMinor },
-        countryCode: "MN",
-        description: order.summary,
-    }),
     style: "black",          // "black" | "white" | "white-outline"
     type: "buy",             // "buy", "check-out", "pay", "donate", …
-    locale: "en-US",
-    onSuccess: (r: PaymentResponse) => showReceipt(r),
+    onSuccess: (r: PaymentResponse) => showResult(r),   // for display; fulfil from the webhook
     onCancel: () => showMessage("Payment cancelled"),
     onError: (e) => showMessage(String(e)),
 });
 
-if (button) {
-    document.querySelector("#apple-pay-container")!.appendChild(button);
-} else {
-    // Apple Pay not available in this browser — show your other payment methods
-}
+if (button) document.querySelector("#apple-pay-container")!.appendChild(button);
+else showOtherPaymentMethods();
 ```
 
-Size the button with CSS:
-
-```css
-apple-pay-button {
-    --apple-pay-button-width: 220px;
-    --apple-pay-button-height: 44px;
-    --apple-pay-button-border-radius: 8px;
-    display: inline-block;
-}
-```
-
-### 4.6 Integrate with your own button
+With your own button:
 
 ```ts
-if (!pay.canMakePayments()) {
-    hideApplePay();
-} else {
-    myButton.addEventListener("click", async () => {
-        try {
-            const response = await pay.authorize({
-                reference: order.id,
-                total: { currency: "MNT", amount: order.totalMinor },
-                countryCode: "MN",
-            });
-            showReceipt(response);
-        } catch (err) {
-            handleError(err); // GatewayError — see §7
-        }
-    });
-}
+myButton.addEventListener("click", () => {
+    pay.authorize(payment).then(showResult, handleError); // no await before authorize()
+});
 ```
 
-Call `authorize()` **directly inside the click handler** — Safari only opens the sheet from a user gesture. Don't `await` other work before it.
+`preparePayment()` options:
 
-`getApplePayCapabilities(merchantIdentifier)` returns `paymentCredentialsAvailable`, `paymentCredentialsUnavailable`, `paymentCredentialStatusUnknown` or `applePayUnsupported`; use `shouldShowApplePayButton(status)` to decide whether to show Apple Pay at all.
+| Option | Notes |
+|---|---|
+| `clientSecret` | Required. From your server |
+| `idempotencyKey` | UUID. Generated if omitted; set it to retry the same payment safely |
+| `supportedNetworks` | `visa`, `mastercard`, `amex`, `discover`, `interac`, `jcb`, `unionpay`, `mada`, `elo`. Defaults to the gateway's |
+| `supportedCountries` | Restrict card issuing countries |
+| `requiredBillingContactFields`, `requiredShippingContactFields` | `postalAddress`, `name`, `phoneNumber`, `emailAddress` |
+
+A prepared payment works once and expires with its session (10 minutes at most). After a payment, a cancellation or `SESSION_EXPIRED`, get a new `clientSecret` and prepare again. A second `authorize()` while one is running fails with `PAYMENT_IN_PROGRESS`.
+
+`getApplePayCapabilities(merchantIdentifier)` returns `paymentCredentialsAvailable`, `paymentCredentialsUnavailable`, `paymentCredentialStatusUnknown` or `applePayUnsupported`; `shouldShowApplePayButton(status)` says whether to show Apple Pay.
 
 ---
 
@@ -203,77 +237,51 @@ Call `authorize()` **directly inside the click handler** — Safari only opens t
 
 - iOS 15+, Xcode 16+.
 - A paid Apple Developer Program membership (free teams can't use Apple Pay).
-- Apple Pay inside apps has **no domain verification**. Instead, the merchant ID must be in your app's entitlements and the gateway must hold the Payment Processing certificate for it.
+- Apple Pay in apps has **no domain verification**. Instead, the merchant ID must be in your app's entitlements and the gateway must hold the Payment Processing certificate for it.
 
 ### 5.2 Apple Developer setup (one time)
 
-1. **Merchant ID.** In Certificates, Identifiers & Profiles → Identifiers → Merchant IDs, create one (e.g. `merchant.mn.yourshop`), or use the one your gateway provider assigns you. It must be in the **same Apple team** that signs your app.
-2. **Payment Processing certificate.** The gateway decrypts your Apple Pay tokens, so the certificate's private key must stay with the gateway provider:
+1. **Merchant ID.** In Certificates, Identifiers & Profiles → Identifiers → Merchant IDs, create one (e.g. `merchant.com.example.shop`), or use the one your gateway provider assigns you. It must be in the **same Apple team** that signs your app.
+2. **Payment Processing certificate.** The gateway decrypts your Apple Pay tokens, so the certificate's private key stays with the gateway provider:
    1. Ask your gateway provider for a CSR (certificate signing request) for your merchant ID.
    2. In the merchant ID's page → Apple Pay Payment Processing Certificate → Create Certificate, upload that CSR.
    3. Download the issued `.cer` and send it to your gateway provider.
-3. **Register the merchant ID with your gateway provider** so `POST /v1/session` returns it as `appleMerchantId`. The SDK uses that value for the Apple Pay request, and it must match your entitlement exactly.
+3. **Register the merchant ID with your gateway provider**, so `POST /v1/session` returns it as `appleMerchantId`. It must match your entitlement exactly.
 4. **App ID.** On your app's identifier, enable **Apple Pay Payment Processing** and select the merchant ID.
 
 ### 5.3 Xcode setup
 
-1. Target → **Signing & Capabilities** → **+ Capability** → **Apple Pay**, tick your merchant ID. This writes `com.apple.developer.in-app-payments` to your `.entitlements` file:
-   ```xml
-   <key>com.apple.developer.in-app-payments</key>
-   <array>
-       <string>merchant.mn.yourshop</string>
-   </array>
-   ```
-2. Add the SDK:
-   - **Swift Package Manager:** File → Add Package Dependencies → Add Local… → select the `pay-ios` folder from the SDK distribution from your gateway provider (it contains `Package.swift`), and add the `GatewayPaySDK` library to your app target.
-   - **CocoaPods:** in your `Podfile`
-     ```ruby
-     pod 'GatewayPaySDK', :path => '<path to pay-ios>'
-     ```
-     then run:
-     ```bash
-     pod install
-     ```
-     and open the `.xcworkspace`.
-
-   Use one method only — linking the SDK both ways causes duplicate-module errors.
-3. Store the API key outside source code, e.g. an `xcconfig` file excluded from git, referenced from `Info.plist`.
+1. Target → **Signing & Capabilities** → **+ Capability** → **Apple Pay**, and tick your merchant ID. This writes `com.apple.developer.in-app-payments` to your `.entitlements` file.
+2. Add the SDK with **Swift Package Manager** (add the `pay-ios` folder, which contains `Package.swift`, and link the `GatewayPaySDK` library) or **CocoaPods** (`pod 'GatewayPaySDK', :path => '<path to pay-ios>'`, then `pod install`). Use one method only.
 
 ### 5.4 Integrate
 
 ```swift
-import SwiftUI
-import PassKit
 import GatewayPaySDK
 
 final class CheckoutModel: ObservableObject {
     @Published var status = ""
 
-    private let sdk = GatewayPaySDK(
-        apiKey: AppConfig.gatewayKey,
+    // Throws if baseURL isn't HTTPS (plain HTTP is allowed only for localhost).
+    private let sdk = try! GatewayPaySDK(
         environment: .sandbox,                    // .production when live
-        baseURL: AppConfig.gatewayBaseURL         // required; there is no default host
+        baseURL: URL(string: "https://gateway.example.com/sdk/applepay")!
     )
 
     var canPay: Bool { GatewayPaySDK.canMakePayments() }
 
-    func pay(order: Order) {
-        let request = PaymentRequest(
-            reference: order.id,
-            total: Money(currency: "MNT", amount: order.totalMinor),
-            countryCode: "MN",
-            description: order.summary
-        )
+    func pay() async {
+        let clientSecret = try await myServer.createCheckout()   // your server sets the price
 
-        sdk.authorize(request) { result in
+        sdk.authorize(PaymentAuthorization(clientSecret: clientSecret)) { result in
             DispatchQueue.main.async {                // completion may arrive off the main thread
                 switch result {
                 case .success(let response):
-                    self.status = "\(response.status.rawValue) \(response.id)"
+                    self.status = response.status.rawValue      // for display; fulfil from the webhook
                 case .failure(let error) where error.code == .userCancelled:
                     self.status = "Cancelled"
                 case .failure(let error):
-                    self.status = error.description   // "[CODE] message"
+                    self.status = error.description             // "[CODE] message"
                 }
             }
         }
@@ -281,7 +289,9 @@ final class CheckoutModel: ObservableObject {
 }
 ```
 
-Show Apple's button with `PKPaymentButton` (wrap it in `UIViewRepresentable` for SwiftUI) and only when `GatewayPaySDK.canMakePayments()` is `true`. The completion handler is called exactly once.
+`PaymentAuthorization` also takes `idempotencyKey`, `supportedNetworks`, `supportedCountries`, `requiredBillingContactFields` and `requiredShippingContactFields`. Show Apple's button with `PKPaymentButton`, only when `GatewayPaySDK.canMakePayments()` is `true`. The completion handler is called exactly once.
+
+The iOS simulator returns an empty payment token. The SDK refuses to send it and fails with `VALIDATION_FAILED`; use a real device (§9).
 
 ---
 
@@ -290,8 +300,8 @@ Show Apple's button with `PKPaymentButton` (wrap it in `UIViewRepresentable` for
 ### 6.1 Requirements
 
 - React Native 0.75+, iOS 15+.
-- The same Apple Developer and Xcode setup as native iOS: §5.2 and step 1 of §5.3 (merchant ID, Payment Processing certificate, Apple Pay capability).
-- **Android:** there is no Apple Pay. The SDK opens your `webCheckoutUrl` in the browser and then rejects with `APPLE_PAY_UNAVAILABLE`; complete those payments through your web checkout.
+- The same Apple Developer and Xcode setup as native iOS: §5.2 and step 1 of §5.3.
+- **Android:** there is no Apple Pay. The SDK opens your `webCheckoutUrl` and rejects with `APPLE_PAY_UNAVAILABLE`; complete those payments through your web checkout.
 
 ### 6.2 Install
 
@@ -305,8 +315,6 @@ The iOS bridge is autolinked. It depends on the `GatewayPaySDK` pod, so add it t
 pod 'GatewayPaySDK', :path => '<path to pay-ios>'
 ```
 
-Then install pods:
-
 ```bash
 cd ios && pod install
 ```
@@ -317,21 +325,17 @@ cd ios && pod install
 import { GatewayPay, ErrorCode } from "@gateway/pay-react-native";
 
 const pay = new GatewayPay({
-    apiKey: Config.GATEWAY_API_KEY,
-    environment: "sandbox",                               // "production" when live
-    baseUrl: Config.GATEWAY_BASE_URL,                     // required; there is no default host
-    webCheckoutUrl: "https://shop.example.mn/checkout",   // used on Android
+    environment: "sandbox",                                // "production" when live
+    baseUrl: "https://gateway.example.com/sdk/applepay",   // required; HTTPS only
+    webCheckoutUrl: "https://shop.example/checkout",       // used on Android
 });
 
-async function onPayPress(order: Order) {
+async function onPayPress() {
     if (!(await pay.canMakePayments())) return showOtherMethods();
     try {
-        const response = await pay.authorize({
-            reference: order.id,
-            total: { currency: "MNT", amount: order.totalMinor },
-            countryCode: "MN",
-        });
-        showReceipt(response);
+        const { clientSecret } = await myServer.createCheckout(); // your server sets the price
+        const response = await pay.authorize({ clientSecret });
+        showResult(response);                                     // for display; fulfil from the webhook
     } catch (err) {
         // On iOS the error comes from the native module: an Error whose `code` is the gateway code.
         if ((err as { code?: string }).code === ErrorCode.UserCancelled) return;
@@ -340,44 +344,60 @@ async function onPayPress(order: Order) {
 }
 ```
 
-Request validation errors and the Android fallback throw a JS `GatewayError`; errors from the iOS native module are React Native `Error`s carrying the same `code` string — so check `code` rather than `instanceof`.
-
-The package re-exports everything from `@gateway/pay-core` (types, `GatewayError`, `ErrorCode`). Create `GatewayPay` once (e.g. with `useMemo` or at module level) — the constructor configures the native module.
+Validation errors and the Android fallback throw a JS `GatewayError`; errors from the iOS native module are React Native `Error`s with the same `code` string, so check `code` rather than `instanceof`. The package re-exports everything from `@gateway/pay-core`. Create `GatewayPay` once, for example with `useMemo`.
 
 ---
 
-## 7. Errors
+## 7. The payment response
 
-The web and iOS SDKs fail with a `GatewayError` that has a `code`, a `message`, and where available `httpStatus` and `requestId` (quote `requestId` when contacting support). In React Native on iOS, the rejection is an `Error` with the same `code` (see §6.3).
+| Field | Notes |
+|---|---|
+| `id` | Gateway payment ID |
+| `intentId` | The intent it paid |
+| `status` | `AUTHORIZED`, `CAPTURED`, `PENDING`, `DECLINED`, `FAILED` |
+| `reference`, `total` | From the intent |
+| `createdAt` | ISO timestamp |
+| `authorizationCode` | When authorized |
+| `declineReason` | When declined |
+| `environment` | `sandbox` or `production` |
+
+The Apple Pay sheet shows success only for `AUTHORIZED` and `CAPTURED`. A `DECLINED`, `FAILED` or `PENDING` payment closes the sheet with a failure, and `authorize()` still resolves with the response, so you can show the right message. For `PENDING`, tell the customer the payment is processing and wait for the webhook.
+
+## 8. Errors
+
+The SDKs fail with a `GatewayError` that has a `code`, a `message`, and where available `httpStatus` and `requestId` (quote `requestId` when contacting support). Messages never contain credentials. In React Native on iOS, the rejection is an `Error` with the same `code`.
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `USER_CANCELLED` | Customer closed the sheet | Do nothing / let them retry |
-| `APPLE_PAY_UNAVAILABLE` | No Apple Pay on this device/browser, no eligible card, or (iOS) entitlement doesn't match the merchant ID | Offer another payment method; check your setup |
-| `VALIDATION_FAILED` | The request failed validation (client or gateway) | Fix the field named in the message |
-| `INVALID_API_KEY` | Key missing, wrong or revoked | Check the key and environment |
-| `SESSION_EXPIRED` | Gateway session expired | Start the payment again |
-| `DECLINED` | Issuer declined (iOS maps HTTP 402) | Ask for another card |
+| `USER_CANCELLED` | Customer closed the sheet | Prepare a new payment if they want to retry |
+| `APPLE_PAY_UNAVAILABLE` | No Apple Pay on this device or browser, no eligible card, or (iOS) the entitlement doesn't match the merchant ID | Offer another payment method; check your setup |
+| `VALIDATION_FAILED` | Invalid input, a configuration problem (for example a non-HTTPS `baseUrl`, or a sandbox SDK talking to a production gateway), or an unusable Apple Pay token | Fix what the message names |
+| `UNAUTHORIZED` | The `clientSecret` or session token is unknown | Get a new `clientSecret` |
+| `SESSION_EXPIRED` | The `clientSecret` or session expired | Get a new `clientSecret` and prepare again |
+| `CONFLICT` | The `clientSecret`, prepared payment or session was already used, or an `idempotencyKey` was reused for a different payment | Start a new payment |
+| `PAYMENT_IN_PROGRESS` | `authorize()` was called while another payment was running | Wait for the first one |
+| `DECLINED` | The issuer declined (HTTP 402) | Ask for another card |
 | `RATE_LIMITED` | Too many requests | Retry later |
-| `NETWORK_ERROR` / `TIMEOUT` | Connectivity problem (the web SDK retries these automatically) | Ask the customer to retry |
-| `INTERNAL` | Any other gateway error | Retry; contact your gateway provider with `requestId` if it persists |
+| `NETWORK_ERROR` / `TIMEOUT` | Connectivity problem; the SDKs already retried with the same `idempotencyKey`, and the gateway has no payment for this session | Let the customer retry |
+| `PAYMENT_STATUS_UNKNOWN` | The connection was lost and the SDK couldn't find out whether the payment went through | Check the order on your server (webhook or `retrievePayment`) before letting the customer pay again |
+| `INTERNAL` | The gateway returned an error, or a response the SDK couldn't trust | Retry; contact your gateway provider with `requestId` if it persists |
 
-A successful `authorize()` can still return `status: "DECLINED"` or `"FAILED"` — always check `response.status` before treating the order as paid.
+## 9. Testing
 
-## 8. Testing
+1. **Locally, without Apple:** run the mock gateway and merchant demo from this repository, with the web example's simulated Apple Pay sheet. See [Developer-Doc.md §9](Developer-Doc.md#9-appsexample-web).
+2. **Sandbox:** use your sandbox keys, `environment: "sandbox"` and the sandbox base URL.
+3. **Web:** test on your verified domain (a staging subdomain verified per §4.2), not `localhost`.
+4. **iOS and React Native:** test on a **real iPhone**. Use an Apple **sandbox tester** account (App Store Connect → Users and Access → Sandbox), sign in on the device (Settings → Developer → Sandbox Apple Account), and add one of Apple's sandbox test cards to Wallet. Don't use real cards.
+5. Test success, cancel, a declined card, and that your server only fulfils after the webhook.
 
-1. Use the **sandbox** API key, `environment: "sandbox"` and the sandbox base URL.
-2. **Web:** test on your verified domain (a staging subdomain verified per §4.2), not `localhost`.
-3. **iOS / React Native:** test on a **real iPhone**. The simulator's "Simulated Instrument" produces an empty token that the gateway cannot decrypt.
-4. Use an Apple **sandbox tester** account (App Store Connect → Users and Access → Sandbox), sign in on the device (Settings → Developer → Sandbox Apple Account), and add one of Apple's published sandbox test cards to Wallet. Don't use real cards for testing.
-5. Test success, cancel (close the sheet), and a declined card.
+## 10. Go-live checklist
 
-## 9. Go-live checklist
-
-- [ ] Production API key received and stored as a secret
-- [ ] `environment` set to `production` and the production base URL
-- [ ] **Web:** every production domain hosts the association file and is verified by your gateway provider; CSP allows Apple's script and the gateway
-- [ ] **iOS / RN:** Payment Processing certificate issued for your merchant ID and delivered to your gateway provider; entitlement matches the `appleMerchantId` the production gateway returns
+- [ ] Production secret key and webhook secret stored as server secrets, nowhere else
+- [ ] Your server builds every intent's total from its own prices
+- [ ] Orders are fulfilled only from a verified webhook or `retrievePayment`, never from the client's result
+- [ ] `environment` set to `production`, with the production base URL (HTTPS)
+- [ ] Every checkout origin registered with your gateway provider
+- [ ] **Web:** every production domain hosts the association file and is verified; CSP allows Apple's script and the gateway
+- [ ] **iOS and React Native:** Payment Processing certificate delivered to your gateway provider; entitlement matches the `appleMerchantId` the production gateway returns
 - [ ] Apple Pay button follows Apple's [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/apple-pay)
-- [ ] `response.status` checked before fulfilling orders; `reference` stored with your order
 - [ ] A small live transaction completed and reconciled with your gateway provider
