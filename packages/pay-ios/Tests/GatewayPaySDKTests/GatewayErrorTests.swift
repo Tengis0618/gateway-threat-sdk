@@ -4,7 +4,8 @@ import XCTest
 final class GatewayErrorTests: XCTestCase {
     func testHTTPStatusMapping() {
         let empty = Data("{}".utf8)
-        XCTAssertEqual(GatewayError.from(status: 401, body: empty).code, .invalidApiKey)
+        XCTAssertEqual(GatewayError.from(status: 401, body: empty).code, .unauthorized)
+        XCTAssertEqual(GatewayError.from(status: 409, body: empty).code, .conflict)
         XCTAssertEqual(GatewayError.from(status: 402, body: empty).code, .declined)
         XCTAssertEqual(GatewayError.from(status: 403, body: empty).code, .sessionExpired)
         XCTAssertEqual(GatewayError.from(status: 422, body: empty).code, .validationFailed)

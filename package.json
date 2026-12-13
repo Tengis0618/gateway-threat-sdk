@@ -12,6 +12,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev --parallel",
     "lint": "turbo run lint",
+    "check:threat-model": "node scripts/check-threat-model.mjs",
     "clean": "turbo run clean && rm -rf node_modules",
     "format":  "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\""
   },
@@ -20,6 +21,6 @@
     "typescript": "^5.5.4",
     "prettier": "^3.3.3",
     "@changesets/cli": "^2.27.7",
-    "eslint": "^9.10.0"
+    "eslint": "9.39.5"
   }
 }

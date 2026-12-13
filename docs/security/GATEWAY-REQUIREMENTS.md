@@ -1,6 +1,6 @@
 # Gateway Security Requirements
 
-The SDKs are safe only if the gateway behind them enforces these controls. Any gateway used with this project, including the [mock gateway](adr/0003-mock-gateway-scope.md), should be measured against this list. The mock demonstrates the behaviour marked **Mock**; it isn't a production implementation.
+The SDKs are safe only if the gateway behind them enforces these controls. Phase 2 implemented the ones marked in the Mock column; the tests named in [THREAT-MODEL.md](THREAT-MODEL.md) cover them. Any gateway used with this project, including the [mock gateway](adr/0003-mock-gateway-scope.md), should be measured against this list. The mock demonstrates the behaviour marked **Mock**; it isn't a production implementation.
 
 The key words MUST and SHOULD carry their usual meaning. Threat IDs refer to [THREAT-MODEL.md](THREAT-MODEL.md).
 
@@ -39,7 +39,7 @@ The key words MUST and SHOULD carry their usual meaning. Threat IDs refer to [TH
 |---|---|---|---|
 | G15 | MUST bind each idempotency key to a hash of the request and return 409 if the payload differs | T8 | Yes |
 | G16 | MUST return the original result when the same key and payload are repeated | T8 | Yes |
-| G17 | MUST accept each Apple `transactionId` at most once, using durable storage | T8 | In-memory only |
+| G17 | MUST accept each Apple `transactionId` at most once, using durable storage | T8 | In memory only |
 | G18 | MUST expose a status lookup so that clients and merchants can resolve an ambiguous result | T3, T8 | Yes |
 
 ## Confirmation
@@ -62,6 +62,6 @@ The key words MUST and SHOULD carry their usual meaning. Threat IDs refer to [TH
 
 | ID | Requirement | Threats | Mock |
 |---|---|---|---|
-| G25 | MUST rate-limit by merchant and by client IP | T2 | Basic |
+| G25 | MUST rate-limit by merchant and by client IP | T2 | Basic: fixed window per credential |
 | G26 | SHOULD return a request ID with every response | T3 | Yes |
 | G27 | MUST keep audit logs of credential use and payment state changes | T3 | No |

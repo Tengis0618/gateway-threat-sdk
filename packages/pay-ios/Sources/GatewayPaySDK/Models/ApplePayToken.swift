@@ -66,35 +66,40 @@ public struct ApplePayToken: Codable, Equatable, Sendable {
 }
 
 public extension ApplePayToken {
-    /// Extracts the wire representation from a PKPayment produced by PassKit.
-    /// PKPayment.token.paymentData is a UTF-8 JSON blob whose shape matches PaymentData exactly.
-    init(payment: PKPayment) {
-        let rawData = payment.token.paymentData
-        let parsed = (try? JSONSerialization.jsonObject(with: rawData, options: [])) as? [String: Any] ?? [:]
-        let rawHeader = parsed["header"] as? [String: Any] ?? [:]
-
-        let paymentData = PaymentData(
-            version: PaymentData.Version(rawValue: parsed["version"] as? String ?? "") ?? .ec,
-            data: parsed["data"] as? String ?? "",
-            signature: parsed["signature"] as? String ?? "",
-            header: PaymentData.Header(
-                ephemeralPublicKey: rawHeader["ephemeralPublicKey"] as? String,
-                wrappedKey: rawHeader["wrappedKey"] as? String,
-                publicKeyHash: rawHeader["publicKeyHash"] as? String ?? "",
-                transactionId: rawHeader["transactionId"] as? String ?? ""
+    /// Builds a token from the raw `paymentData` JSON that PassKit returns, and refuses anything
+    /// that can't be a real token rather than sending placeholder values to the gateway.
+    init(paymentData raw: Data, paymentMethod: PaymentMethod, transactionIdentifier: String) throws {
+        guard !raw.isEmpty else {
+            throw GatewayError.invalidToken(
+                "Apple Pay returned an empty payment token. The iOS simulator does this; use a real device."
             )
-        )
+        }
+        let decoded: PaymentData
+        do {
+            decoded = try JSONDecoder.gateway.decode(PaymentData.self, from: raw)
+        } catch {
+            throw GatewayError.invalidToken("Apple Pay returned a malformed payment token")
+        }
+        let header = decoded.header
+        let hasKey = !(header.ephemeralPublicKey ?? "").isEmpty || !(header.wrappedKey ?? "").isEmpty
+        guard !decoded.data.isEmpty, !decoded.signature.isEmpty,
+              !header.publicKeyHash.isEmpty, !header.transactionId.isEmpty, hasKey,
+              !transactionIdentifier.isEmpty else {
+            throw GatewayError.invalidToken("Apple Pay returned an incomplete payment token")
+        }
+        self.init(paymentData: decoded, paymentMethod: paymentMethod, transactionIdentifier: transactionIdentifier)
+    }
 
+    /// Extracts the wire representation from a PKPayment produced by PassKit.
+    init(payment: PKPayment) throws {
         let pkMethod = payment.token.paymentMethod
-        let method = PaymentMethod(
-            displayName: pkMethod.displayName ?? "",
-            network: pkMethod.network?.rawValue ?? "",
-            type: PaymentMethod.MethodType(from: pkMethod.type)
-        )
-
-        self.init(
-            paymentData: paymentData,
-            paymentMethod: method,
+        try self.init(
+            paymentData: payment.token.paymentData,
+            paymentMethod: PaymentMethod(
+                displayName: pkMethod.displayName ?? "",
+                network: pkMethod.network?.rawValue ?? "",
+                type: PaymentMethod.MethodType(from: pkMethod.type)
+            ),
             transactionIdentifier: payment.token.transactionIdentifier
         )
     }

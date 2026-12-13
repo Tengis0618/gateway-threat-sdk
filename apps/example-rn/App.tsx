@@ -7,7 +7,6 @@ export default function App() {
     const pay = useMemo(
         () =>
             new GatewayPay({
-                apiKey: env.GATEWAY_API_KEY || "pk_sandbox_demo",
                 environment: env.GATEWAY_ENVIRONMENT === "production" ? "production" : "sandbox",
                 baseUrl: env.GATEWAY_BASE_URL,
                 ...(env.GATEWAY_HEADER_PREFIX && { headerPrefix: env.GATEWAY_HEADER_PREFIX }),
@@ -23,12 +22,14 @@ export default function App() {
         setBusy(true);
         setStatus("Contacting gateway…");
         try {
-            const response: PaymentResponse = await pay.authorize({
-                reference: `DEMO-${Date.now()}`,
-                total: { currency: "USD", amount: 999 },
-                countryCode: "US",
-                description: "Demo coffee",
+            // The merchant server sets the price and returns a single-use clientSecret.
+            const checkout = await fetch(`${env.GATEWAY_MERCHANT_URL}/checkout`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ product: "coffee" }),
             });
+            const { clientSecret } = (await checkout.json()) as { clientSecret: string };
+            const response: PaymentResponse = await pay.authorize({ clientSecret });
             setStatus(JSON.stringify(response, null, 2));
         } catch (err) {
             setStatus(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
@@ -43,7 +44,7 @@ export default function App() {
             <ScrollView contentContainerStyle={{ padding: 24 }}>
                 <Text style={{ fontSize: 24, fontWeight: "600", marginBottom: 8 }}>Gateway Pay demo</Text>
                 <Text style={{ marginBottom: 24, color: "#555" }}>
-                    Pay $9.99 via Apple Pay (iOS) or the gateway web checkout (Android fallback).
+                    Pay for a coffee via Apple Pay (iOS) or the gateway web checkout (Android fallback). The merchant server sets the price.
                 </Text>
                 <TouchableOpacity
                     onPress={onPress}

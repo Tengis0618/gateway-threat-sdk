@@ -6,10 +6,11 @@ final class PaymentResponseTests: XCTestCase {
         let wire = Data("""
         {
           "id": "pmt_123",
+          "intentId": "pi_1",
           "status": "AUTHORIZED",
           "reference": "ORDER-1",
           "total": { "currency": "USD", "amount": 4999 },
-          "authorizedAt": "2026-07-09T12:00:00Z",
+          "createdAt": "2026-07-09T12:00:00Z",
           "authorizationCode": "AUTH_ABC",
           "environment": "sandbox"
         }
@@ -27,10 +28,11 @@ final class PaymentResponseTests: XCTestCase {
     func testToDictionaryProducesRNCompatiblePayload() throws {
         let response = PaymentResponse(
             id: "pmt_1",
+            intentId: "pi_1",
             status: .captured,
             reference: "R",
             total: Money(currency: "USD", amount: 100),
-            authorizedAt: "2026-07-09T00:00:00Z",
+            createdAt: "2026-07-09T00:00:00Z",
             authorizationCode: "A",
             declineReason: nil,
             environment: .production
@@ -52,10 +54,11 @@ final class PaymentResponseTests: XCTestCase {
         for status in [PaymentStatus.authorized, .captured, .failed, .declined, .pending] {
             let response = PaymentResponse(
                 id: "id",
+                intentId: "pi",
                 status: status,
                 reference: "r",
                 total: Money(currency: "USD", amount: 1),
-                authorizedAt: "2026-01-01T00:00:00Z",
+                createdAt: "2026-01-01T00:00:00Z",
                 environment: .sandbox
             )
             let data = try JSONEncoder.gateway.encode(response)

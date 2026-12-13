@@ -4,7 +4,7 @@ public struct GatewayError: LocalizedError, CustomStringConvertible {
     public enum Code: String, Sendable {
         case networkError        = "NETWORK_ERROR"
         case timeout             = "TIMEOUT"
-        case invalidApiKey       = "INVALID_API_KEY"
+        case unauthorized        = "UNAUTHORIZED"
         case sessionExpired      = "SESSION_EXPIRED"
         case validationFailed    = "VALIDATION_FAILED"
         case applePayUnavailable = "APPLE_PAY_UNAVAILABLE"
@@ -12,6 +12,9 @@ public struct GatewayError: LocalizedError, CustomStringConvertible {
         case declined            = "DECLINED"
         case internalError       = "INTERNAL"
         case rateLimited         = "RATE_LIMITED"
+        case paymentInProgress   = "PAYMENT_IN_PROGRESS"
+        case conflict            = "CONFLICT"
+        case paymentStatusUnknown = "PAYMENT_STATUS_UNKNOWN"
     }
 
     public let code: Code
@@ -49,6 +52,29 @@ public extension GatewayError {
         message: "The user cancelled Apple Pay"
     )
 
+    static func statusUnknown(_ cause: Error) -> GatewayError {
+        GatewayError(
+            code: .paymentStatusUnknown,
+            message: "The payment's outcome is unknown. Check the order status with your server before retrying.",
+            underlying: cause
+        )
+    }
+
+    static let sessionExpired = GatewayError(
+        code: .sessionExpired,
+        message: "The payment session expired; start again"
+    )
+
+    static let paymentInProgress = GatewayError(
+        code: .paymentInProgress,
+        message: "A payment is already in progress"
+    )
+
+    /// A token Apple Pay handed back that can't be sent: empty, malformed or incomplete.
+    static func invalidToken(_ message: String) -> GatewayError {
+        GatewayError(code: .validationFailed, message: message)
+    }
+
     static func validation(_ message: String) -> GatewayError {
         GatewayError(code: .validationFailed, message: message)
     }
@@ -64,14 +90,16 @@ public extension GatewayError {
     /// `{ "message": "...", "requestId": "..." }`; falls back to a generic status message.
     static func from(status: Int, body: Data) -> GatewayError {
         let payload = try? JSONDecoder().decode(WireError.self, from: body)
-        let message = payload?.message ?? "HTTP \(status)"
+        // A gateway error message could echo a credential back; never pass one on.
+        let message = Logger.redactSecrets(payload?.message ?? "HTTP \(status)")
         let requestId = payload?.requestId
 
         let code: Code
         switch status {
-        case 401: code = .invalidApiKey
+        case 401: code = .unauthorized
         case 402: code = .declined
         case 403: code = .sessionExpired
+        case 409: code = .conflict
         case 422: code = .validationFailed
         case 429: code = .rateLimited
         default:  code = .internalError

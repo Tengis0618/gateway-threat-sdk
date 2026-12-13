@@ -27,6 +27,9 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@gateway/eslint-config": "workspace:*",
+    "eslint": "9.39.5",
+    "fast-check": "4.10.2",
     "@types/node": "^20.19.41",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",

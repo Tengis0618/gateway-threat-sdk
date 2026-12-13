@@ -18,7 +18,7 @@ declare global {
 
   const ApplePaySession: {
     prototype: ApplePaySession;
-    new (version: number, request: any): ApplePaySession;
+    new (version: number, request: ApplePayJS.ApplePayPaymentRequest): ApplePaySession;
     canMakePayments(): boolean;
     applePayCapabalities?: (merchantIdentifier: string) => Promise<ApplePayCapabilities>;
     STATUS_SUCCESS: number;

@@ -2,8 +2,7 @@
 
 @interface RCT_EXTERN_MODULE(GatewayPay, NSObject)
 
-RCT_EXTERN_METHOD(configure:(NSString *)apiKey
-                  environment:(NSString *)environment
+RCT_EXTERN_METHOD(configure:(NSString *)environment
                   baseUrl:(NSString *)baseUrl
                   headerPrefix:(nullable NSString *)headerPrefix
                   resolver:(RCTPromiseResolveBlock)resolve
@@ -12,7 +11,7 @@ RCT_EXTERN_METHOD(configure:(NSString *)apiKey
 RCT_EXTERN_METHOD(canMakePayments:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(authorize:(NSDictionary *)request
+RCT_EXTERN_METHOD(authorize:(NSDictionary *)options
 
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)

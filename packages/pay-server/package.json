@@ -1,0 +1,40 @@
+{
+  "name": "@gateway/pay-server",
+  "version": "1.0.0",
+  "description": "Server-side helpers for merchants: create payment intents and verify webhooks",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=20.10.0"
+  },
+  "scripts": {
+    "lint": "eslint src",
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@gateway/pay-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@gateway/eslint-config": "workspace:*",
+    "eslint": "9.39.5",
+    "@types/node": "^20.19.41",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  }
+}

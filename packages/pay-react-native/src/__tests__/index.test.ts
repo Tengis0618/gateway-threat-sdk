@@ -14,23 +14,19 @@ jest.mock("react-native", () => ({
 import { NativeModules, Platform, Linking } from "react-native";
 import { GatewayPay, ErrorCode } from "../index";
 
-const minimalRequest = {
-    reference: "ORDER-1",
-    total: { currency: "USD", amount: 999 },
-    countryCode: "US",
-};
+const minimalRequest = { clientSecret: "pi_1_secret_x" };
 
 const validResponse = {
     id: "pmt_1",
+    intentId: "pi_1",
     status: "AUTHORIZED" as const,
     reference: "ORDER-1",
     total: { currency: "USD", amount: 999 },
-    authorizedAt: "2026-08-07T00:00:00Z",
+    createdAt: "2026-08-07T00:00:00Z",
     environment: "sandbox" as const,
 };
 
 const options = {
-    apiKey: "pk",
     environment: "sandbox" as const,
     baseUrl: "https://gateway.example.com",
     webCheckoutUrl: "https://example.com/checkout",
@@ -55,7 +51,6 @@ describe("GatewayPay (react-native)", () => {
         it("calls native.configure on construction", () => {
             new GatewayPay(options);
             expect(native.configure).toHaveBeenCalledWith(
-                "pk",
                 "sandbox",
                 "https://gateway.example.com",
                 null,
@@ -65,11 +60,16 @@ describe("GatewayPay (react-native)", () => {
         it("passes a configured headerPrefix to native.configure", () => {
             new GatewayPay({ ...options, headerPrefix: "X-Acme" });
             expect(native.configure).toHaveBeenCalledWith(
-                "pk",
                 "sandbox",
                 "https://gateway.example.com",
                 "X-Acme",
             );
+        });
+
+        // T6: a plain-HTTP gateway is refused before the native module is configured.
+        it("refuses a plain-HTTP baseUrl", () => {
+            expect(() => new GatewayPay({ ...options, baseUrl: "http://gateway.example.com" })).toThrow("HTTPS");
+            expect(native.configure).not.toHaveBeenCalled();
         });
 
         it("delegates canMakePayments to the native module", async () => {
@@ -91,13 +91,7 @@ describe("GatewayPay (react-native)", () => {
 
             const result = await sdk.authorize(minimalRequest);
 
-            expect(native.authorize).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    reference: "ORDER-1",
-                    total: { currency: "USD", amount: 999 },
-                    countryCode: "US",
-                }),
-            );
+            expect(native.authorize).toHaveBeenCalledWith({ clientSecret: "pi_1_secret_x" });
             expect(result).toEqual(validResponse);
         });
 
@@ -105,9 +99,17 @@ describe("GatewayPay (react-native)", () => {
             const sdk = new GatewayPay(options);
 
             await expect(
-                sdk.authorize({ ...minimalRequest, countryCode: "USA" }),
+                sdk.authorize({ clientSecret: "" }),
             ).rejects.toThrow();
             expect(native.authorize).not.toHaveBeenCalled();
+        });
+
+        // T1: an amount from JavaScript never reaches the native SDK.
+        it("strips any client-supplied amount before calling native", async () => {
+            native.authorize.mockResolvedValue(validResponse);
+            const sdk = new GatewayPay(options);
+            await sdk.authorize({ ...minimalRequest, total: { currency: "USD", amount: 1 } } as never);
+            expect(native.authorize).toHaveBeenCalledWith({ clientSecret: "pi_1_secret_x" });
         });
 
         it("surfaces native.authorize failures unchanged", async () => {
@@ -161,7 +163,7 @@ describe("GatewayPay (react-native)", () => {
             const sdk = new GatewayPay(options);
 
             await expect(
-                sdk.authorize({ ...minimalRequest, countryCode: "USA" }),
+                sdk.authorize({ clientSecret: "" }),
             ).rejects.toThrow();
             expect(Linking.openURL).not.toHaveBeenCalled();
         });

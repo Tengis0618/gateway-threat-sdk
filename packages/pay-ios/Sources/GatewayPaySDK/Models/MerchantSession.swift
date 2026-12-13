@@ -16,6 +16,7 @@ public struct MerchantSession: Codable, Equatable, Sendable {
     public let merchantCapabilities: [ApplePayCapability]
     public let expiresAt: String
     public let environment: GatewayEnvironment
+    public let intent: PaymentIntentSummary
 
     public init(
         sessionToken: String,
@@ -24,7 +25,8 @@ public struct MerchantSession: Codable, Equatable, Sendable {
         supportedNetworks: [String],
         merchantCapabilities: [ApplePayCapability],
         expiresAt: String,
-        environment: GatewayEnvironment
+        environment: GatewayEnvironment,
+        intent: PaymentIntentSummary
     ) {
         self.sessionToken = sessionToken
         self.appleMerchantId = appleMerchantId
@@ -33,6 +35,7 @@ public struct MerchantSession: Codable, Equatable, Sendable {
         self.merchantCapabilities = merchantCapabilities
         self.expiresAt = expiresAt
         self.environment = environment
+        self.intent = intent
     }
 }
 

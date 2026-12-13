@@ -67,7 +67,7 @@ final class RetryTests: XCTestCase {
         XCTAssertEqual(calls, 1)
     }
 
-    func testDoesNotRetryOnInvalidApiKey() async {
+    func testDoesNotRetryOnUnauthorized() async {
         var calls = 0
         do {
             _ = try await Retry.withBackoff(maxAttempts: 3, baseDelayMs: 1, maxJitterMs: 1) { () -> Int in
@@ -76,7 +76,7 @@ final class RetryTests: XCTestCase {
             }
             XCTFail("Expected the auth error to propagate on the first attempt")
         } catch let error as GatewayError {
-            XCTAssertEqual(error.code, .invalidApiKey)
+            XCTAssertEqual(error.code, .unauthorized)
         } catch {
             XCTFail("Unexpected error type: \(error)")
         }

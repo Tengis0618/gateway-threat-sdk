@@ -5,22 +5,22 @@ import AppKit
 #endif
 
 final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDelegate {
-    private let http: HTTPClient
+    private let submitter: PaymentSubmitter
     private var controller: PKPaymentAuthorizationController?
-    private var pendingRequest: PaymentRequest?
     private var pendingSession: MerchantSession?
+    private var pendingIdempotencyKey: String?
     private var completion: ((Result<PaymentResponse, GatewayError>) -> Void)?
 
-    init(http: HTTPClient) {
-        self.http = http
+    init(http: HTTPClient, now: @escaping () -> Date) {
+        self.submitter = PaymentSubmitter(http: http, now: now)
     }
 
     func present(apRequest: PKPaymentRequest,
-                 request: PaymentRequest,
                  session: MerchantSession,
+                 idempotencyKey: String,
                  completion: @escaping (Result<PaymentResponse, GatewayError>) -> Void) async throws {
-        self.pendingRequest = request
         self.pendingSession = session
+        self.pendingIdempotencyKey = idempotencyKey
         self.completion = completion
 
         let c = PKPaymentAuthorizationController(paymentRequest: apRequest)
@@ -43,37 +43,29 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
         didAuthorizePayment payment: PKPayment,
         handler completion: @escaping (PKPaymentAuthorizationResult) -> Void
     ) {
-        guard let request = pendingRequest, let session = pendingSession else {
+        guard let session = pendingSession, let idempotencyKey = pendingIdempotencyKey else {
             completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
             return
         }
-        let token = ApplePayToken(payment: payment)
         let userCompletion = self.completion
 
+        // Fail closed: an empty or malformed token is never sent to the gateway.
+        let token: ApplePayToken
+        do {
+            token = try ApplePayToken(payment: payment)
+        } catch {
+            completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
+            userCompletion?(.failure(error as? GatewayError ?? .invalidToken("Apple Pay returned an unusable payment token")))
+            self.completion = nil
+            return
+        }
+
         Task {
-            do {
-                let response = try await http.authorize(
-                    request: request,
-                    token: token,
-                    sessionToken: session.sessionToken
-                )
-                await MainActor.run {
-                    completion(PKPaymentAuthorizationResult(status: .success, errors: nil))
-                    userCompletion?(.success(response))
-                    self.completion = nil
-                }
-            } catch let err as GatewayError {
-                await MainActor.run {
-                    completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
-                    userCompletion?(.failure(err))
-                    self.completion = nil
-                }
-            } catch {
-                await MainActor.run {
-                    completion(PKPaymentAuthorizationResult(status: .failure, errors: nil))
-                    userCompletion?(.failure(.network(error)))
-                    self.completion = nil
-                }
+            let outcome = await submitter.submit(token: token, session: session, idempotencyKey: idempotencyKey)
+            await MainActor.run {
+                completion(PKPaymentAuthorizationResult(status: outcome.sheetStatus, errors: nil))
+                userCompletion?(outcome.result)
+                self.completion = nil
             }
         }
     }
@@ -104,8 +96,8 @@ final class ApplePayCoordinator: NSObject, PKPaymentAuthorizationControllerDeleg
     #endif
 
     private func cleanup() {
-        pendingRequest = nil
         pendingSession = nil
+        pendingIdempotencyKey = nil
         completion = nil
         controller = nil
     }

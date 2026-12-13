@@ -1,0 +1,698 @@
+{
+  "_about": "Shared contract cases. packages/core and packages/pay-ios both run every case, so the TypeScript and Swift SDKs accept and reject the same data.",
+  "merchantSession": {
+    "valid": [
+      {
+        "name": "complete session",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "no line items",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "zero-decimal currency",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "JPY",
+              "amount": 500
+            },
+            "countryCode": "US"
+          }
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing intent",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox"
+        }
+      },
+      {
+        "name": "empty session token",
+        "value": {
+          "sessionToken": "",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "session token with whitespace",
+        "value": {
+          "sessionToken": "sess abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "negative amount",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": -1
+            },
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "fractional amount",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 49.99
+            },
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "lowercase currency",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "usd",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "line items don't add up to the total",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 1
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "unknown merchant capability",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supportsBitcoin"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "unknown environment",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "staging",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "expiry is not a date",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "tomorrow",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "invalid country code",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "USA"
+          }
+        }
+      }
+    ]
+  },
+  "paymentResponse": {
+    "valid": [
+      {
+        "name": "authorized",
+        "value": {
+          "id": "pay_1",
+          "intentId": "pi_1",
+          "status": "AUTHORIZED",
+          "reference": "ORDER-1",
+          "total": {
+            "currency": "USD",
+            "amount": 4999
+          },
+          "createdAt": "2026-11-20T10:00:00.000Z",
+          "environment": "sandbox"
+        }
+      },
+      {
+        "name": "declined with reason",
+        "value": {
+          "id": "pay_1",
+          "intentId": "pi_1",
+          "status": "DECLINED",
+          "reference": "ORDER-1",
+          "total": {
+            "currency": "USD",
+            "amount": 4999
+          },
+          "createdAt": "2026-11-20T10:00:00.000Z",
+          "environment": "sandbox",
+          "declineReason": "Insufficient funds"
+        }
+      },
+      {
+        "name": "pending",
+        "value": {
+          "id": "pay_1",
+          "intentId": "pi_1",
+          "status": "PENDING",
+          "reference": "ORDER-1",
+          "total": {
+            "currency": "USD",
+            "amount": 4999
+          },
+          "createdAt": "2026-11-20T10:00:00.000Z",
+          "environment": "sandbox"
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "unknown status",
+        "value": {
+          "id": "pay_1",
+          "intentId": "pi_1",
+          "status": "MAYBE",
+          "reference": "ORDER-1",
+          "total": {
+            "currency": "USD",
+            "amount": 4999
+          },
+          "createdAt": "2026-11-20T10:00:00.000Z",
+          "environment": "sandbox"
+        }
+      },
+      {
+        "name": "missing intent id",
+        "value": {
+          "id": "pay_1",
+          "status": "AUTHORIZED",
+          "reference": "ORDER-1",
+          "total": {
+            "currency": "USD",
+            "amount": 4999
+          },
+          "createdAt": "2026-11-20T10:00:00.000Z",
+          "environment": "sandbox"
+        }
+      },
+      {
+        "name": "missing total",
+        "value": {
+          "id": "pay_1",
+          "intentId": "pi_1",
+          "status": "AUTHORIZED",
+          "reference": "ORDER-1",
+          "createdAt": "2026-11-20T10:00:00.000Z",
+          "environment": "sandbox"
+        }
+      },
+      {
+        "name": "created time is not a date",
+        "value": {
+          "id": "pay_1",
+          "intentId": "pi_1",
+          "status": "AUTHORIZED",
+          "reference": "ORDER-1",
+          "total": {
+            "currency": "USD",
+            "amount": 4999
+          },
+          "createdAt": "now",
+          "environment": "sandbox"
+        }
+      }
+    ]
+  },
+  "authorizeOptions": {
+    "valid": [
+      {
+        "name": "client secret only",
+        "value": {
+          "clientSecret": "pi_1_secret_abc"
+        }
+      },
+      {
+        "name": "all options",
+        "value": {
+          "clientSecret": "pi_1_secret_abc",
+          "idempotencyKey": "6f8e0b6a-2e57-4d5f-8a5d-6c9b6b1a2f3e",
+          "supportedNetworks": [
+            "visa",
+            "jcb"
+          ],
+          "supportedCountries": [
+            "US",
+            "JP"
+          ],
+          "requiredBillingContactFields": [
+            "postalAddress"
+          ],
+          "requiredShippingContactFields": [
+            "name",
+            "phoneNumber"
+          ]
+        }
+      }
+    ],
+    "invalid": [
+      {
+        "name": "missing client secret",
+        "value": {}
+      },
+      {
+        "name": "empty client secret",
+        "value": {
+          "clientSecret": ""
+        }
+      },
+      {
+        "name": "client secret with a header break",
+        "value": {
+          "clientSecret": "pi_1\r\nX-Injected: 1"
+        }
+      },
+      {
+        "name": "client secret over 256 characters",
+        "value": {
+          "clientSecret": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      {
+        "name": "idempotency key is not a UUID",
+        "value": {
+          "clientSecret": "pi_1_secret_abc",
+          "idempotencyKey": "abc"
+        }
+      },
+      {
+        "name": "unknown network",
+        "value": {
+          "clientSecret": "pi_1_secret_abc",
+          "supportedNetworks": [
+            "googlepay"
+          ]
+        }
+      },
+      {
+        "name": "invalid country",
+        "value": {
+          "clientSecret": "pi_1_secret_abc",
+          "supportedCountries": [
+            "usa"
+          ]
+        }
+      },
+      {
+        "name": "unknown contact field",
+        "value": {
+          "clientSecret": "pi_1_secret_abc",
+          "requiredBillingContactFields": [
+            "ssn"
+          ]
+        }
+      }
+    ]
+  },
+  "amountFormat": [
+    {
+      "amount": 4999,
+      "currency": "USD",
+      "expected": "49.99"
+    },
+    {
+      "amount": 5,
+      "currency": "USD",
+      "expected": "0.05"
+    },
+    {
+      "amount": 0,
+      "currency": "EUR",
+      "expected": "0.00"
+    },
+    {
+      "amount": 500,
+      "currency": "JPY",
+      "expected": "500"
+    },
+    {
+      "amount": 1500,
+      "currency": "KWD",
+      "expected": "1.500"
+    },
+    {
+      "amount": 7,
+      "currency": "BHD",
+      "expected": "0.007"
+    },
+    {
+      "amount": 123456,
+      "currency": "CLF",
+      "expected": "12.3456"
+    },
+    {
+      "amount": -250,
+      "currency": "USD",
+      "expected": "-2.50"
+    },
+    {
+      "amount": 9007199254740991,
+      "currency": "USD",
+      "expected": "90071992547409.91"
+    }
+  ]
+}

@@ -12,7 +12,13 @@ final class MerchantSessionTests: XCTestCase {
           "supportedNetworks": ["visa", "mastercard"],
           "merchantCapabilities": ["supports3DS", "supportsCredit"],
           "expiresAt": "2026-07-09T00:15:00Z",
-          "environment": "sandbox"
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": { "currency": "USD", "amount": 4999 },
+            "countryCode": "US"
+          }
         }
         """.utf8)
 
@@ -21,6 +27,7 @@ final class MerchantSessionTests: XCTestCase {
         XCTAssertEqual(session.appleMerchantId, "merchant.com.yourgateway.payments")
         XCTAssertEqual(session.merchantCapabilities, [.supports3DS, .supportsCredit])
         XCTAssertEqual(session.environment, .sandbox)
+        XCTAssertEqual(session.intent.total, Money(currency: "USD", amount: 4999))
     }
 
     func testCapabilitiesMapToPassKit() {
