@@ -33,7 +33,7 @@
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
     "eslint": "9.39.5",
-    "@testing-library/dom": "^10.4.1",
+    "@testing-library/dom": "^10.4.2",
     "@types/applepayjs": "^14.0.9",
     "@types/node": "^20.19.41",
     "jsdom": "^29.1.1",
