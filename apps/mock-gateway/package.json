@@ -31,7 +31,7 @@
     "@gateway/pay-core": "workspace:^",
     "@gateway/pay-server": "workspace:^",
     "@hono/node-server": "1.19.18",
-    "hono": "4.13.16"
+    "hono": "4.13.23"
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
