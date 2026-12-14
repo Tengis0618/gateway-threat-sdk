@@ -24,15 +24,15 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
     "eslint": "9.39.5",
-    "fast-check": "4.10.2",
+    "fast-check": "4.11.0",
     "@types/node": "^20.19.41",
     "tsup": "^8.5.1",
-    "typescript": "^5.9.3",
-    "vitest": "^2.1.9"
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
   }
 }

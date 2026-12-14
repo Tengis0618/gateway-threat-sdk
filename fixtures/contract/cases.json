@@ -448,6 +448,148 @@
             "countryCode": "USA"
           }
         }
+      },
+      {
+        "name": "more than 32 supported networks",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa",
+            "visa"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "more than 4 merchant capabilities",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "visa",
+            "mastercard"
+          ],
+          "merchantCapabilities": [
+            "supports3DS",
+            "supports3DS",
+            "supports3DS",
+            "supports3DS",
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
+      },
+      {
+        "name": "network name longer than 32 characters",
+        "value": {
+          "sessionToken": "sess_abc",
+          "appleMerchantId": "merchant.com.example.pay",
+          "displayName": "Demo Shop",
+          "supportedNetworks": [
+            "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+          ],
+          "merchantCapabilities": [
+            "supports3DS"
+          ],
+          "expiresAt": "2099-01-01T00:00:00.000Z",
+          "environment": "sandbox",
+          "intent": {
+            "id": "pi_1",
+            "reference": "ORDER-1",
+            "total": {
+              "currency": "USD",
+              "amount": 4999
+            },
+            "lineItems": [
+              {
+                "label": "Coffee",
+                "amount": 4500
+              },
+              {
+                "label": "Tax",
+                "amount": 499
+              }
+            ],
+            "countryCode": "US"
+          }
+        }
       }
     ]
   },

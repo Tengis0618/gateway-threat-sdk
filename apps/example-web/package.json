@@ -15,7 +15,7 @@
     },
     "devDependencies": {
         "@gateway/mock-gateway": "workspace:*",
-        "typescript": "^5.5.4",
-        "vite": "^5.4.0"
+        "typescript": "^6.0.3",
+        "vite": "^6.4.6"
     }
 }

@@ -503,8 +503,8 @@ function fail(c: Context<Env>, status: number, code: string, message: string): R
     return c.json({ code, message, requestId: c.get("requestId") }, status as 400);
 }
 
-function describeIssues(issues: { path: (string | number)[]; message: string }[]): string {
-    return issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+function describeIssues(issues: readonly { path: readonly PropertyKey[]; message: string }[]): string {
+    return issues.map((i) => `${i.path.map(String).join(".")}: ${i.message}`).join("; ");
 }
 
 function iso(ms: number): string {
