@@ -10,7 +10,27 @@ updates:
     cooldown:
       default-days: 14
     open-pull-requests-limit: 5
+    ignore:
+      # React Native is upgraded as its own project (example app, presets, builder-bob and the
+      # native bridge together); 0.x minors are breaking. Patches still come through.
+      - dependency-name: "react-native"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@react-native/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@react-native-community/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "react-native-builder-bob"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # typescript-eslint supports TypeScript < 6.1.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # vitest 5 needs Node 22.12; the Node floor is raised in Phase 4.
+      - dependency-name: "vitest"
+        update-types: ["version-update:semver-major"]
     groups:
+      # ESLint, its rules and typescript-eslint only work at matching majors, so they move together.
+      eslint:
+        patterns: ["eslint", "@eslint/*", "typescript-eslint"]
       dev-dependencies:
         dependency-type: development
         update-types: [minor, patch]
