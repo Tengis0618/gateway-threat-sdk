@@ -12,6 +12,7 @@ All live in `.github/workflows/`. Every action is pinned to a full commit SHA wi
 | `ci.yml` → **Repository checks** | same | `scripts/check-threat-model.mjs`, `scripts/check-pinned-actions.sh` | A threat names a test that doesn't exist (all T-items), or an action isn't pinned to a SHA (T14) |
 | `ios.yml` | push and pull request touching `packages/pay-ios`, the RN bridge or `fixtures` | `swift test` on macOS, then an iOS Simulator build of `GatewayPaySDK` | Swift tests or the iOS build fail |
 | `codeql.yml` | push to `main`, every pull request, Mondays | CodeQL `security-extended` queries for JavaScript/TypeScript and Swift | Results appear under Security → Code scanning; a pull request shows new alerts |
+| `audit.yml` | push to `main`, every pull request, daily | `scripts/check-audit.mjs`: `pnpm audit --prod`, judged on the published packages only | A published package has a high or critical advisory in its runtime dependencies (T14); see [security/DEPENDENCIES.md](security/DEPENDENCIES.md) |
 | `dependency-review.yml` | every pull request | Dependencies the pull request adds or changes | A new or changed dependency has a high or critical advisory (T14) |
 | `secret-scan.yml` | every push and pull request | gitleaks over the full history, with `.gitleaks.toml` | A secret-shaped value appears in any commit (T15) |
 | `identifier-check.yml` | every push and pull request (not forks) | `scripts/check-identifiers.sh` over tracked files, every commit and every commit message | A banned identifier appears anywhere (T15) |
@@ -39,6 +40,7 @@ The identifier check needs the list of names that must never appear in the repos
 2. Name: `IDENTIFIER_DENYLIST`.
 3. Value: one entry per line. Entries are matched as plain text, ignoring case.
 4. Save. The script never prints entries, and GitHub masks them in logs too.
+5. Add it again under Settings → Secrets and variables → **Dependabot**, with the same name and value. Runs that Dependabot starts can only read Dependabot secrets, so without this every Dependabot pull request fails the identifier check.
 
 Without the secret, the check fails rather than passing silently. Pull requests from forks skip it, because GitHub gives them no secrets; the run on `main` after merging still checks them.
 
@@ -75,11 +77,12 @@ After the workflows have run once on a pull request, their check names can be se
 2. **Require status checks to pass**, and add:
    - `JS (Node 22)` and `JS (Node 24)`
    - `Repository checks`
-   - `Analyze (javascript-typescript)` and `Analyze (swift)`
+   - `Analyze (javascript-typescript)`
+   - `No high or critical advisories in published packages`
    - `Block vulnerable dependencies`
    - `gitleaks`
    - `No banned identifiers`
-3. Don't add the iOS job as required: it only runs when Swift files change, and a required check that never runs blocks the merge. CI covers the shared contract through the TypeScript side, and the iOS job still runs on every Swift change.
+3. Don't make the macOS jobs (`Swift tests and iOS build`, `Analyze (swift)`) required. The iOS job only runs when Swift files change, and a required check that never runs blocks the merge; both also wait on GitHub's macOS runners, which can be short of capacity. Check them before merging instead.
 4. **Block force pushes** and **restrict deletions**.
 
 ## Running the same checks locally
@@ -88,6 +91,7 @@ After the workflows have run once on a pull request, their check names can be se
 pnpm install --frozen-lockfile && pnpm build
 pnpm turbo run lint typecheck test
 pnpm check:threat-model
+pnpm check:audit
 scripts/check-pinned-actions.sh
 gitleaks git . --config .gitleaks.toml --redact
 ```

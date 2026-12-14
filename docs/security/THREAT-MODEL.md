@@ -2,7 +2,7 @@
 
 Threat model for Gateway Pay SDK, read alongside [ARCHITECTURE.md](ARCHITECTURE.md), which defines the components, boundaries (B1-B6) and invariants used here.
 
-- **Status:** Phase 2 mitigated T1-T13. Step 3.3 made T14 and T15 partial; Step 3.4 and Phase 4 finish them.
+- **Status:** Phase 2 mitigated T1-T13. Steps 3.3 and 3.4 mitigated T14. T15 is partial until Phase 4's release check.
 - **Method:** STRIDE applied to each trust boundary. Risk is likelihood × impact.
 - **Status values:** `Open` (not addressed), `Partial`, `Mitigated`, `Accepted`. All tests named here are planned unless marked otherwise.
 - **Review:** update this document whenever an endpoint, credential or data flow changes.
@@ -77,7 +77,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 | T11 | Gateway responses trusted without validation | AC3 | A7 | Low | High | Medium | SDK | Mitigated |
 | T12 | Concurrent `authorize()` calls overwrite state | AC2 | A7 | Medium | Medium | Medium | SDK | Mitigated |
 | T13 | Weak or inconsistent validation across platforms | AC1 | A1, A7 | Medium | Medium | Medium | SDK, Mock | Mitigated |
-| T14 | Dependency or script compromise | AC5 | A3, A8 | Medium | High | Medium | Repo | Partial |
+| T14 | Dependency or script compromise | AC5 | A3, A8 | Medium | High | Medium | Repo | Mitigated |
 | T15 | Confidential data exposed in the repository | AC6 | A2, A8 | Medium | High | High | Repo | Partial |
 
 ### T1: Amount or order tampering
@@ -168,6 +168,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Test:** `malformed response fails closed`; `environment mismatch rejected`; `expired session rejected`.
 - **Done:** Step 2.2. The web SDK checks every response with zod schemas (`merchantSessionSchema`, `paymentResponseSchema`, `merchantValidationSchema`) and Swift with matching `validate` methods. Both reject the wrong environment and a payment for another intent, and fail the sheet. Tests: `GatewayPay.test.ts` ("response validation"), `ContractTests`.
 - **Done:** Step 3.2. A property test feeds arbitrary values to the response schemas and checks the SDK only ever accepts them or fails with a `GatewayError`. Tests: `properties.test.ts` ("never crashes on arbitrary gateway responses").
+- **Done:** Step 3.4. Every array in a gateway response now has a maximum length in both SDKs (at most 32 supported networks of up to 32 characters, 4 merchant capabilities), so an oversized response is rejected rather than processed. Tests: `contract.test.ts` and `ContractTests` run the new oversized-array cases in `fixtures/contract/cases.json`.
 
 ### T12: Concurrent `authorize()` calls overwrite state
 
@@ -190,7 +191,8 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** triage advisories, then add Dependabot, dependency review, a `pnpm audit` gate, CodeQL, and actions pinned to commit SHAs. Merchant docs include CSP guidance.
 - **Test:** CI fails on production high or critical advisories, and on actions not pinned to a commit SHA.
 - **Residual risk (Accepted):** the script from Apple can't be pinned with SRI because Apple may update it at the same URL. A compromised dependency or injected script in a merchant's page can reach anything the SDK holds there.
-- **Done:** Step 3.3. Every workflow action is pinned to a commit SHA, enforced by `scripts/check-pinned-actions.sh` in CI; `dependency-review.yml` blocks pull requests that add high or critical advisories; Dependabot proposes updates after a 14-day cooldown; CodeQL scans JavaScript/TypeScript and Swift. Still to do in Step 3.4: triage existing advisories and gate `pnpm audit` on shipped dependencies.
+- **Done:** Step 3.3. Every workflow action is pinned to a commit SHA, enforced by `scripts/check-pinned-actions.sh` in CI; `dependency-review.yml` blocks pull requests that add high or critical advisories; Dependabot proposes updates after a 14-day cooldown; CodeQL scans JavaScript/TypeScript and Swift. Tests: `scripts/check-pinned-actions.sh` in the Repository checks job.
+- **Done:** Step 3.4. Advisories triaged in [DEPENDENCIES.md](DEPENDENCIES.md): the one in a published package (`zod`, GHSA-mrhx-c7xc-m3w5) is fixed by moving `pay-core` to zod 4, and the rest are in development tooling, fixed by upgrades and overrides or recorded as accepted exceptions. Tests: `pnpm check:audit` (`scripts/check-audit.mjs`) fails on any high or critical advisory in a published package's runtime dependencies, in the `Dependency audit` workflow on every pull request and daily; it was checked to fail on the old zod 3 lockfile.
 
 ### T15: Confidential data exposed in the repository
 

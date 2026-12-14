@@ -75,13 +75,16 @@ Example apps read gateway URLs, merchant IDs, bundle IDs and team IDs from git-i
 - SDK source must not log or persist anything: `source-hygiene.test.ts` and `SourceHygieneTests` fail the build otherwise. Swift logs go through an injectable `LogSink` with status, method, path and request ID only.
 - Property tests: `packages/core/src/__tests__/properties.test.ts` (fast-check) and `PropertyTests.swift` (seeded). When a property fails, fast-check prints the counterexample; fix the code or narrow the generator, never just the expectation.
 - `pnpm check:threat-model` keeps `docs/security/THREAT-MODEL.md` honest: run it after renaming or removing a test it names.
+- `pnpm check:audit` (after `pnpm install`) fails on a high or critical advisory in a published package's runtime dependencies. Accepted exceptions for tooling and the example apps are in `docs/security/DEPENDENCIES.md`; update it when you add an override or accept an advisory.
+- `pay-core` uses zod 4: `z.url()`, `z.uuid()`, `z.iso.datetime()`, `z.record(key, value)`, and `error.issues` (not `errors`). Give every array schema a `.max()`, in Swift too.
 - `pay-react-native` jest maps `@gateway/pay-core` to its source, so those tests don't need core built. `pay-web` tests, the mock gateway and `example-*` resolve built output.
-- tsup builds use `tsconfig.tsup.json` because the regular `tsconfig.json` is composite.
+- tsup builds use `tsconfig.tsup.json` because the regular `tsconfig.json` is composite. They set `"ignoreDeprecations": "6.0"` because tsup passes `baseUrl` to the TypeScript 6 declaration build; `apps/mock-gateway` sets it in `tsup.config.ts`.
 
 ## Conventions
 
 - CI is described in `docs/ci.md`. Pin every action to a full commit SHA with the version in a comment (`scripts/check-pinned-actions.sh` enforces it), start workflows from `permissions: contents: read`, and never commit the identifier denylist; it lives only in the `IDENTIFIER_DENYLIST` secret.
 
+- Only use dependency releases that are at least 14 days old. Check the publish date when upgrading by hand, and pin exactly if a range would resolve to something newer. Fix transitive advisories with in-major `pnpm.overrides` in the root `package.json`.
 - Test credentials must not look like real provider keys (gitleaks flags `sk_live_…`); use values such as `fake-credential-…`. Run `gitleaks protect --staged --config .gitleaks.toml --redact` before committing.
 - TypeScript is strict with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. Pass optional fields with a conditional spread, `...(x !== undefined && { x })`, never as `undefined`.
 - `dist/` and `lib/` are git-ignored build outputs. Run `pnpm build` after a fresh install, because `pay-web` tests and the example apps use the built packages.
