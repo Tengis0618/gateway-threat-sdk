@@ -84,6 +84,7 @@ Run from the repo root.
 | `pnpm turbo run test` | Runs every package's tests (no root `test` script), including fast-check property tests in `packages/core` |
 | `scripts/check-pinned-actions.sh`, `scripts/check-identifiers.sh` | CI checks: actions pinned to SHAs; no banned identifiers (needs `IDENTIFIER_DENYLIST`). See [docs/ci.md](docs/ci.md) |
 | `pnpm check:threat-model` | Fails if `docs/security/THREAT-MODEL.md` names a test that doesn't exist, or a mitigated threat names none |
+| `pnpm check:audit` | After `pnpm install`: fails on a high or critical advisory in a published package's runtime dependencies (exceptions in `docs/security/DEPENDENCIES.md`) |
 | `pnpm turbo run typecheck` | `tsc --noEmit` in every package (no root `typecheck` script) |
 | `pnpm clean` | Removes build outputs and the root `node_modules` |
 | `pnpm --filter <name> <script>` | Runs one package's script, e.g. `pnpm --filter @gateway/pay-web test` |

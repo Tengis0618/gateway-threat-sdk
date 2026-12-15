@@ -30,8 +30,8 @@
   "dependencies": {
     "@gateway/pay-core": "workspace:^",
     "@gateway/pay-server": "workspace:^",
-    "@hono/node-server": "1.19.18",
-    "hono": "4.13.16"
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23"
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
@@ -41,7 +41,7 @@
     "@types/node": "^20.19.41",
     "jsdom": "^29.1.1",
     "tsup": "^8.5.1",
-    "typescript": "^5.9.3",
-    "vitest": "^2.1.9"
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
   }
 }

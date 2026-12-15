@@ -5,6 +5,9 @@ import Foundation
 enum Limits {
     static let lineItems = 50
     static let credentialLength = 256
+    static let networks = 32
+    static let networkNameLength = 32
+    static let merchantCapabilities = 4
 }
 
 private let credentialCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.")
@@ -79,7 +82,9 @@ extension MerchantSession {
         guard isCredential(sessionToken) else { throw invalid("sessionToken") }
         guard !appleMerchantId.isEmpty else { throw invalid("appleMerchantId") }
         guard !displayName.isEmpty, displayName.count <= 128 else { throw invalid("displayName") }
-        guard !supportedNetworks.isEmpty else { throw invalid("supportedNetworks") }
+        guard !supportedNetworks.isEmpty, supportedNetworks.count <= Limits.networks,
+              supportedNetworks.allSatisfy({ $0.count <= Limits.networkNameLength }) else { throw invalid("supportedNetworks") }
+        guard merchantCapabilities.count <= Limits.merchantCapabilities else { throw invalid("merchantCapabilities") }
         guard parseISODate(expiresAt) != nil else { throw invalid("expiresAt") }
         try intent.validate()
         guard self.environment == environment else {

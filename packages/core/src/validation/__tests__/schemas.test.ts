@@ -88,7 +88,7 @@ describe("paymentIntentRequestSchema", () => {
         const parsed = paymentIntentRequestSchema.safeParse({ ...minimal, total: { currency: "US", amount: -1 } });
         expect(parsed.success).toBe(false);
         if (!parsed.success) {
-            const paths = parsed.error.errors.map((e) => e.path.join("."));
+            const paths = parsed.error.issues.map((e) => e.path.join("."));
             expect(paths).toContain("total.currency");
             expect(paths).toContain("total.amount");
         }
@@ -161,7 +161,7 @@ describe("paymentIntentRequestSchema limits", () => {
         expect(paymentIntentRequestSchema.safeParse({ ...base, lineItems: [{ label: "A", amount: 600 }, { label: "B", amount: 400 }] }).success).toBe(true);
         const parsed = paymentIntentRequestSchema.safeParse({ ...base, lineItems: [{ label: "A", amount: 1 }] });
         expect(parsed.success).toBe(false);
-        if (!parsed.success) expect(parsed.error.errors[0]!.path).toEqual(["lineItems"]);
+        if (!parsed.success) expect(parsed.error.issues[0]!.path).toEqual(["lineItems"]);
     });
 
     it("limits metadata keys and sizes", () => {

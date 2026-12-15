@@ -23,10 +23,13 @@ export const LIMITS = {
     metadataKeyLength: 40,
     metadataValueLength: 500,
     credentialLength: 256,
+    networks: 32,
+    networkNameLength: 32,
+    merchantCapabilities: 4,
 } as const;
 
 const metadataSchema = z
-    .record(z.string().max(LIMITS.metadataValueLength))
+    .record(z.string(), z.string().max(LIMITS.metadataValueLength))
     .refine((m) => Object.keys(m).length <= LIMITS.metadataKeys, `at most ${LIMITS.metadataKeys} keys`)
     .refine((m) => Object.keys(m).every((k) => k.length > 0 && k.length <= LIMITS.metadataKeyLength), `keys must be 1-${LIMITS.metadataKeyLength} characters`);
 
@@ -35,7 +38,7 @@ function lineItemsMatchTotal(value: { total: { amount: number }; lineItems?: { a
     if (!value.lineItems || value.lineItems.length === 0) return true;
     return value.lineItems.reduce((sum, item) => sum + item.amount, 0) === value.total.amount;
 }
-const lineItemsMessage = { message: "line items must add up to the total", path: ["lineItems"] };
+const lineItemsMessage = { error: "line items must add up to the total", path: ["lineItems"] };
 
 const lineItemsArraySchema = z.array(lineItemsSchema).max(LIMITS.lineItems);
 
@@ -46,7 +49,7 @@ export const paymentIntentRequestSchema = z.object({
     lineItems: lineItemsArraySchema.optional(),
     description: z.string().max(280).optional(),
     countryCode: countryCodeSchema,
-    origin: z.string().url().max(2048),
+    origin: z.url().max(2048),
     metadata: metadataSchema.optional()
 }).refine(lineItemsMatchTotal, lineItemsMessage)
 
@@ -56,7 +59,7 @@ const credentialSchema = z.string().min(1).max(LIMITS.credentialLength).regex(/^
 /** Client SDK input. */
 export const authorizeOptionsSchema = z.object({
     clientSecret: credentialSchema,
-    idempotencyKey: z.string().uuid().optional(),
+    idempotencyKey: z.uuid().optional(),
     supportedNetworks: z.array(paymentNetworkSchema).max(paymentNetworkSchema.options.length).optional(),
     supportedCountries: z.array(countryCodeSchema).max(250).optional(),
     requiredBillingContactFields: z.array(contactFieldSchema).max(4).optional(),
@@ -79,9 +82,9 @@ export const merchantSessionSchema = z.object({
     sessionToken: credentialSchema,
     appleMerchantId: z.string().min(1),
     displayName: z.string().min(1).max(128),
-    supportedNetworks: z.array(z.string()).min(1),
-    merchantCapabilities: z.array(z.enum(["supports3DS", "supportsCredit", "supportsDebit", "supportsEMV"])),
-    expiresAt: z.string().datetime({ offset: true }),
+    supportedNetworks: z.array(z.string().max(LIMITS.networkNameLength)).min(1).max(LIMITS.networks),
+    merchantCapabilities: z.array(z.enum(["supports3DS", "supportsCredit", "supportsDebit", "supportsEMV"])).max(LIMITS.merchantCapabilities),
+    expiresAt: z.iso.datetime({ offset: true }),
     environment: environmentSchema,
     intent: paymentIntentSummarySchema,
 })
@@ -93,7 +96,7 @@ export const paymentResponseSchema = z.object({
     status: z.enum(["AUTHORIZED", "CAPTURED", "FAILED", "DECLINED", "PENDING"]),
     reference: z.string(),
     total: moneySchema,
-    createdAt: z.string().datetime({ offset: true }),
+    createdAt: z.iso.datetime({ offset: true }),
     authorizationCode: z.string().optional(),
     declineReason: z.string().optional(),
     environment: environmentSchema,

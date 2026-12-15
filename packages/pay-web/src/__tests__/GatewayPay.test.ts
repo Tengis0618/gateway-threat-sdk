@@ -1,5 +1,5 @@
 /// <reference types="applepayjs" />
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ErrorCode, GatewayError } from "@gateway/pay-core";
 
 // Hoist the canMakePayments mock so both the mock factory and the tests
@@ -103,14 +103,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 /** A fetch that answers each call with the next body, creating a fresh Response every time. */
 function replies(...bodies: Array<[unknown, number?]>) {
     const queue = [...bodies];
-    return vi.fn(() => {
+    return vi.fn<typeof fetch>(() => {
         const next = queue.shift();
         if (!next) return Promise.reject(new Error("unexpected request"));
         return Promise.resolve(jsonResponse(next[0], next[1]));
     });
 }
 
-function sdkWith(fetchImpl: ReturnType<typeof vi.fn>) {
+function sdkWith(fetchImpl: Mock<typeof fetch>) {
     return new GatewayPay({
         environment: "sandbox",
         baseUrl: "https://gateway.example.com",
@@ -366,7 +366,7 @@ describe("GatewayPay (web)", () => {
         const expiring = { ...sessionBody, expiresAt: "2026-11-20T10:10:00.000Z" };
         const start = Date.parse("2026-11-20T10:00:00.000Z");
 
-        function sdkAt(clock: { now: number }, fetchImpl: ReturnType<typeof vi.fn>) {
+        function sdkAt(clock: { now: number }, fetchImpl: Mock<typeof fetch>) {
             return new GatewayPay({
                 environment: "sandbox",
                 baseUrl: "https://gateway.example.com",
@@ -409,7 +409,7 @@ describe("GatewayPay (web)", () => {
 
         function scripted(steps: Array<() => Promise<Response>>) {
             const queue = [...steps];
-            return vi.fn(() => (queue.shift() ?? (() => Promise.reject(new Error("unexpected request"))))());
+            return vi.fn<typeof fetch>(() => (queue.shift() ?? (() => Promise.reject(new Error("unexpected request"))))());
         }
         const ok = (body: unknown, status = 200) => () => Promise.resolve(jsonResponse(body, status));
 
@@ -420,7 +420,7 @@ describe("GatewayPay (web)", () => {
             await authorizeThroughSheet();
 
             await expect(promise).resolves.toEqual(paymentResponse);
-            const last = fetchImpl.mock.calls.at(-1) as unknown as [string, RequestInit];
+            const last = fetchImpl.mock.calls[fetchImpl.mock.calls.length - 1] as unknown as [string, RequestInit];
             expect(new URL(last[0]).pathname).toBe("/v1/session/payment");
             expect(last[1].method).toBe("GET");
 
