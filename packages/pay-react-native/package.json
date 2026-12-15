@@ -27,7 +27,7 @@
     },
     "devDependencies": {
         "@gateway/eslint-config": "workspace:*",
-        "eslint": "9.39.5",
+        "eslint": "10.16.0",
         "react-native-builder-bob": "^0.30.0",
         "typescript": "^6.0.3",
         "jest": "^29.7.0",
