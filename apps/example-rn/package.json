@@ -10,7 +10,7 @@
     "dependencies": {
         "@gateway/pay-react-native": "workspace:*",
         "react": "18.3.1",
-        "react-native": "0.75.2"
+        "react-native": "0.75.5"
     },
     "devDependencies": {
         "@babel/core": "^7.24.0",
