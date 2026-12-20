@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Every package (`@gateway/pay-core`, `@gateway/pay-web`, `@gateway/pay-react-native`, `@gateway/pay-server` and `GatewayPaySDK`) shares one version number.
+
+## [0.1.0] - Unreleased
+
+The first public release: a reference implementation of Apple Pay through a payment gateway, with the security controls in [docs/security/THREAT-MODEL.md](docs/security/THREAT-MODEL.md). Installed from the GitHub release; see the [User Guide](Merchant-Doc.md#2-installation).
+
+### Added
+
+- **Payment intents.** The merchant server creates an intent with a fixed amount and gets a single-use `clientSecret`, bound to one origin and valid for 15 minutes. Clients exchange it for a 10-minute session; no client SDK takes an API key or an amount, and `POST /v1/payments` carries only the Apple Pay token.
+- **`@gateway/pay-server`** for Node: `GatewayServerClient` (`createPaymentIntent`, `retrievePaymentIntent`, `retrievePayment`) and `signWebhookPayload` / `verifyWebhook` (HMAC-SHA-256, 5-minute tolerance, secret rotation).
+- **Web two-step flow:** `preparePayment()` before the click, `authorize()` inside it, so the Apple Pay sheet opens under Safari's user-gesture rule.
+- **Shared contract:** requests and gateway responses are validated against one set of rules in TypeScript and Swift, with cases in `fixtures/contract/cases.json` that both test suites run. A response for another intent or from the other environment fails closed.
+- **Replay protection and recovery:** idempotency keys bound to the request body, one payment per session, each Apple Pay transaction accepted once, and a `GET /v1/session/payment` lookup when a response is lost (`PAYMENT_STATUS_UNKNOWN` if it can't be found).
+- **Transport rules:** HTTPS-only base URLs (plain HTTP only for loopback), and merchant validation only against Apple's hosts.
+- **Mock gateway** (`apps/mock-gateway`) implementing the contract, with test helpers and a browser Apple Pay simulator, and a **merchant demo** server.
+- **Installation from the repository:** a root `Package.swift` for Swift Package Manager and a root `GatewayPaySDK.podspec` for CocoaPods.
+- **CI:** lint, typecheck and tests on Node 22 and 24, Swift tests and an iOS build, CodeQL, dependency review, a `pnpm audit` gate for published packages, gitleaks, an identifier check and Dependabot, with every action pinned to a commit SHA.
+- **Tests:** property tests (fast-check and seeded Swift), source-hygiene tests that fail if SDK code logs or persists data, and a check that every threat names tests that exist.
+- **Documentation:** README, User Guide, Developer Guide, security policy, architecture, threat model, gateway requirements and dependency policy.
+
+### Changed
+
+- Vendor-neutral configuration: no gateway host, merchant ID or header names are built in. `baseUrl` / `baseURL` are required, and `headerPrefix` sets the identification headers (default `X-Pay`).
+- Only `AUTHORIZED` and `CAPTURED` complete the Apple Pay sheet with success; `PENDING`, `DECLINED` and `FAILED` fail the sheet and still return the response.
+- Amounts are formatted with each currency's ISO 4217 exponent instead of assuming two decimal places.
+- `pay-core` uses zod 4. Every array in a gateway response has a maximum length.
+- One version, `0.1.0`, across all packages, both podspecs and both SDKs' version headers.
+- Node.js 22.12 or newer is required.
+
+### Security
+
+- Session tokens are kept in memory only, credentials are redacted from error messages, and iOS logs contain only status, method, path and request ID.
+- A malformed iOS Apple Pay token is rejected instead of being sent with default values.
+- A second `authorize()` while one is running fails with `PAYMENT_IN_PROGRESS` instead of overwriting the first.
+- Dependency advisories triaged: none remain in the published packages' runtime dependencies. Accepted exceptions for development tooling are listed in [DEPENDENCIES.md](docs/security/DEPENDENCIES.md).
+
+[0.1.0]: https://github.com/Tengis0618/gateway-threat-sdk/releases/tag/v0.1.0

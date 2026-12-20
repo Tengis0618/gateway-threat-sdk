@@ -6,5 +6,5 @@ workspace 'ExampleApp.xcworkspace'
 
 target 'ExampleApp' do
   project 'ExampleApp.xcodeproj'
-  pod 'GatewayPaySDK', :path => '../../packages/pay-ios'
+  pod 'GatewayPaySDK', :path => '../..'
 end

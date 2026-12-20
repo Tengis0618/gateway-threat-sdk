@@ -1,6 +1,6 @@
 # Gateway Pay SDK — Developer Guide
 
-How to set up, build, test and run every package and example app in this repository. For integrating the SDK into a merchant's site or app, see [Merchant-Doc.md](Merchant-Doc.md).
+How to set up, build, test and run every package and example app in this repository. For installing and using the packages in a site or app, see the User Guide, [Merchant-Doc.md](Merchant-Doc.md).
 
 ## Contents
 
@@ -18,6 +18,7 @@ How to set up, build, test and run every package and example app in this reposit
 12. [Backend endpoints](#12-backend-endpoints)
 13. [Troubleshooting](#13-troubleshooting)
 14. [packages/pay-server, apps/mock-gateway and apps/merchant-demo](#14-packagespay-server-appsmock-gateway-and-appsmerchant-demo)
+15. [Releasing](#15-releasing)
 
 ---
 
@@ -31,6 +32,7 @@ pnpm 9 workspace driven by Turborepo. Workspaces: `apps/*`, `packages/*`, `tooli
 | `packages/pay-web` | `@gateway/pay-web` | Apple Pay on the web (`ApplePaySession`) | `dist/` (tsup) |
 | `packages/pay-react-native` | `@gateway/pay-react-native` | RN wrapper over the iOS SDK | `lib/` (react-native-builder-bob) |
 | `packages/pay-ios` | `GatewayPaySDK` | Native Swift SDK (PassKit) | SwiftPM / CocoaPods |
+| `Package.swift`, `GatewayPaySDK.podspec` (root) | `GatewayPaySDK` | Manifests apps use to install the Swift SDK by repository URL; they point at `packages/pay-ios/Sources` | — |
 | `packages/pay-server` | `@gateway/pay-server` | Merchant server helpers: payment intents, payment lookups, webhook signing and verification (Node) | `dist/` (tsup) |
 | `apps/mock-gateway` | `@gateway/mock-gateway` | Reference mock gateway (Hono), test helpers and a browser Apple Pay simulator. Never for real payments | `dist/` (tsup) |
 | `apps/merchant-demo` | `@gateway/merchant-demo` | Small merchant server: creates intents, confirms orders from webhooks | `dist/` (tsup) |
@@ -46,7 +48,7 @@ Dependency direction: `pay-web`, `pay-react-native` and `pay-server` depend on `
 
 | Tool | Version | Needed for |
 |---|---|---|
-| Node.js | ≥ 20.10 | everything JS |
+| Node.js | ≥ 22.12 | everything JS |
 | pnpm | ≥ 9 (repo pins 9.12.0) | everything JS |
 | Xcode | 16 or newer (macOS only) | `pay-ios`, `example-ios`, `example-rn` iOS |
 | CocoaPods | latest (`brew install cocoapods`) | `example-rn` iOS, CocoaPods path of `example-ios` |
@@ -177,7 +179,7 @@ JS wrapper (`src/index.ts`) + iOS bridge (`ios/GatewayPayModule.{swift,m}`, pods
 
 ## 8. packages/pay-ios — `GatewayPaySDK`
 
-Swift package (`Package.swift`, swift-tools 6.0, iOS 15+) and CocoaPods podspec. Entry point `try GatewayPaySDK(environment:baseURL:headerPrefix:)` (throws for a non-HTTPS URL), then `authorize(PaymentAuthorization(clientSecret:), completion:)` → `ApplePayCoordinator` (PassKit) → `PaymentSubmitter` (sends the token, maps the status to the sheet, recovers lost responses). Endpoints in `Networking/Endpoints.swift`; validation matching pay-core in `Validation/ContractValidation.swift`. Tests use `Tests/GatewayPaySDKTests/Support/StubURLProtocol.swift` to run the real HTTP code without a network.
+Swift package (`Package.swift`, swift-tools 6.0, iOS 15+, with the tests). Apps install the SDK through two manifests at the **repository root**, because Swift Package Manager and CocoaPods `:git` read them from there: `Package.swift` (library only) and `GatewayPaySDK.podspec`. Both point at `packages/pay-ios/Sources/GatewayPaySDK`; keep the root `Package.swift` in step with this one (platforms, Swift settings). The iOS workflow builds the root package and lints the podspec. Entry point `try GatewayPaySDK(environment:baseURL:headerPrefix:)` (throws for a non-HTTPS URL), then `authorize(PaymentAuthorization(clientSecret:), completion:)` → `ApplePayCoordinator` (PassKit) → `PaymentSubmitter` (sends the token, maps the status to the sheet, recovers lost responses). Endpoints in `Networking/Endpoints.swift`; validation matching pay-core in `Validation/ContractValidation.swift`. Tests use `Tests/GatewayPaySDKTests/Support/StubURLProtocol.swift` to run the real HTTP code without a network.
 
 All steps on macOS, from `packages/pay-ios`.
 
@@ -353,7 +355,7 @@ HTTP status mapping, in both SDKs: 401 → `UNAUTHORIZED`, 402 → `DECLINED`, 4
 
 ## 14. packages/pay-server, apps/mock-gateway and apps/merchant-demo
 
-**`@gateway/pay-server`** (Node 20.10+): `GatewayServerClient` (`createPaymentIntent`, `retrievePaymentIntent`, `retrievePayment`) and `signWebhookPayload` / `verifyWebhook` (HMAC-SHA-256 over `timestamp.body`, 5-minute tolerance, constant-time comparison).
+**`@gateway/pay-server`** (Node 22.12+): `GatewayServerClient` (`createPaymentIntent`, `retrievePaymentIntent`, `retrievePayment`) and `signWebhookPayload` / `verifyWebhook` (HMAC-SHA-256 over `timestamp.body`, 5-minute tolerance, constant-time comparison).
 
 ```bash
 pnpm --filter @gateway/pay-server test
@@ -378,4 +380,23 @@ Server settings (environment variables): `MOCK_PORT` (4010), `MOCK_BASE_PATH`, `
 ```bash
 pnpm --filter @gateway/merchant-demo test
 ```
+
+---
+
+## 15. Releasing
+
+All packages share one version. To release `X.Y.Z`:
+
+1. Set the version in the four `packages/*/package.json` files, `GatewayPaySDK.podspec` (root), `SDK_VERSION` in `packages/core/src/http/headers.ts` and `SDKInfo.version` in `packages/pay-ios/Sources/GatewayPaySDK/SDKInfo.swift`. `version.test.ts` fails until they all match. `GatewayPayReactNative.podspec` reads its version from `package.json`.
+2. Move the `Unreleased` entry in `CHANGELOG.md` to `[X.Y.Z] - <date>`.
+3. Merge to `main` and wait for every workflow to pass.
+4. Pack the JavaScript packages from a clean build:
+   ```bash
+   pnpm install --frozen-lockfile && pnpm build
+   ```
+   ```bash
+   for p in core pay-web pay-server pay-react-native; do (cd packages/$p && pnpm pack --pack-destination ../../release); done
+   ```
+   `pnpm pack` turns the `workspace:` dependencies into normal version ranges.
+5. Tag `vX.Y.Z` on `main` and create a GitHub Release with the changelog entry, attaching the four `.tgz` files from `release/`. The User Guide's installation commands download them from there, and Swift Package Manager and CocoaPods resolve the tag.
 

@@ -1,6 +1,6 @@
 {
   "name": "@gateway/pay-core",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Shared types, HTTP client and validation for Gateway Pay SDKs",
   "license": "Apache-2.0",
   "type": "module",
@@ -30,7 +30,7 @@
     "@gateway/eslint-config": "workspace:*",
     "eslint": "9.39.5",
     "fast-check": "4.11.0",
-    "@types/node": "^20.19.41",
+    "@types/node": "22.20.7",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"

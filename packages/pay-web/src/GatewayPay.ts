@@ -147,7 +147,7 @@ export class GatewayPay {
             if (this.isExpired(claimed.session)) {
                 throw new GatewayError(ErrorCode.SessionExpired, "The prepared payment has expired; prepare a new one");
             }
-            apSession = new window.ApplePaySession(APPLE_PAY_VERSION, buildApplePayRequest(claimed.session, claimed.options));
+            apSession = new (applePaySession())(APPLE_PAY_VERSION, buildApplePayRequest(claimed.session, claimed.options));
         } catch (err) {
             return Promise.reject(toError(err));
         }
@@ -207,12 +207,12 @@ export class GatewayPay {
 
                         apSession.completePayment({
                             status: isSuccessfulPayment(response.status)
-                                ? window.ApplePaySession.STATUS_SUCCESS
-                                : window.ApplePaySession.STATUS_FAILURE,
+                                ? applePaySession().STATUS_SUCCESS
+                                : applePaySession().STATUS_FAILURE,
                         });
                         resolve(response);
                     } catch (err) {
-                        apSession.completePayment({ status: window.ApplePaySession.STATUS_FAILURE });
+                        apSession.completePayment({ status: applePaySession().STATUS_FAILURE });
                         reject(toError(err));
                     }
                 })();
@@ -265,6 +265,14 @@ export class GatewayPay {
 }
 
 /** Promise rejections are always Errors; anything else is wrapped, keeping the original as the cause. */
+/**
+ * Apple's `ApplePaySession` class from the page. Read through a local type so the published
+ * declarations don't change the global `Window` type, which would clash with `@types/applepayjs`.
+ */
+function applePaySession(): typeof ApplePaySession {
+    return (window as unknown as { ApplePaySession: typeof ApplePaySession }).ApplePaySession;
+}
+
 function toError(err: unknown): Error {
     return err instanceof Error ? err : new GatewayError(ErrorCode.Internal, "Unexpected error", undefined, undefined, err);
 }

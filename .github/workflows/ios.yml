@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - "packages/pay-ios/**"
+      - "Package.swift"
+      - "GatewayPaySDK.podspec"
       - "packages/pay-react-native/ios/**"
       - "fixtures/**"
       - ".github/workflows/ios.yml"
   pull_request:
     paths:
       - "packages/pay-ios/**"
+      - "Package.swift"
+      - "GatewayPaySDK.podspec"
       - "packages/pay-react-native/ios/**"
       - "fixtures/**"
       - ".github/workflows/ios.yml"
@@ -40,3 +44,9 @@ jobs:
       - run: swift test
       # What apps actually link.
       - run: xcodebuild -scheme GatewayPaySDK -destination 'generic/platform=iOS Simulator' build
+      # The root Package.swift is what apps get when they add the repository by URL.
+      - run: swift build
+        working-directory: .
+      # The root podspec is what CocoaPods users get with :git.
+      - run: pod lib lint GatewayPaySDK.podspec --quick
+        working-directory: .

@@ -38,7 +38,7 @@
     "eslint": "9.39.5",
     "@gateway/pay-web": "workspace:^",
     "@types/applepayjs": "^14.0.9",
-    "@types/node": "^20.19.41",
+    "@types/node": "22.20.7",
     "jsdom": "^29.1.1",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3",

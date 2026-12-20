@@ -23,7 +23,7 @@
     "@gateway/eslint-config": "workspace:*",
     "eslint": "9.39.5",
     "@gateway/mock-gateway": "workspace:^",
-    "@types/node": "^20.19.41",
+    "@types/node": "22.20.7",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"

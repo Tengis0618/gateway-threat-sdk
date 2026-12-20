@@ -207,12 +207,18 @@ The clean snapshot is already done, so this phase needs no history rewrite. It o
 
 ### Step 4.1: Tidy the code
 
-- Set one version number everywhere. Packages say `1.0.0`, and the iOS `X-Sdk-Version` header says `2.0.0`.
-- `Retry.swift` is now used and `MerchantValidator.swift` was removed in Phase 2.
-- Remove the unused `NativeModule` import in `packages/pay-react-native/src/index.ts`.
-- Update the outdated `apps/example-ios/README.md` and `apps/example-rn/README.md`.
+**Status: done** on `phase4/4.1-tidy` (not committed yet).
+
+- Set one version number everywhere. Done: `0.1.0` in the four packages, both podspecs and both SDKs' version headers (`SDK_VERSION` in core, `SDKInfo.version` in Swift); `version.test.ts` fails if they drift.
+- Fix the podspecs. Done: homepage and source point to this repository, the author is a GitHub noreply address, both use `v<version>` tags, and the React Native pod requires the matching `GatewayPaySDK` version.
+- `Retry.swift` is now used and `MerchantValidator.swift` was removed in Phase 2. Nothing left to do.
+- Remove the unused `NativeModule` import in `packages/pay-react-native/src/index.ts`. Nothing left to do: the file imports `NativeModules`, which it uses, and lint passes.
+- Raise the Node floor. Done: `>=22.12.0`, since Node 20 is past end of life; tsup targets `node22` and `@types/node` is on 22.
+- Update the outdated `apps/example-ios/README.md` and `apps/example-rn/README.md`. Done: both describe the current setup (XcodeGen and SwiftPM for iOS, the shipped `ios/` folder for React Native) and the payment-intent flow.
 
 ### Step 4.2: Write the public docs
+
+**Status: done** on `phase4/4.1-tidy` (not committed yet). `README.md`, `SECURITY.md` and `CHANGELOG.md` are new; `Merchant-Doc.md` is now the User Guide (installation from the GitHub release with npm, Swift Package Manager or CocoaPods, a quick start, platform guides and a reference); `Developer-Doc.md` gained a Releasing section. To make those installation steps work, the repository root now has a `Package.swift` and the `GatewayPaySDK.podspec`, both pointing at `packages/pay-ios/Sources`. T15 stays `Partial` until the release check in Step 4.4. This guide stays until Phase 4 is complete.
 
 | File | Contents |
 |---|---|
@@ -245,7 +251,7 @@ Run this on a fresh clone:
 
 ### Step 4.5: Publish
 
-Tag `v0.1.0` and create a GitHub Release with the changelog entry. Publishing to npm or CocoaPods is out of scope for v0.1.
+Follow [Developer-Doc.md §15](Developer-Doc.md#15-releasing): date the changelog entry, tag `v0.1.0`, and create a GitHub Release with the changelog entry and the four `pnpm pack` tarballs attached, because the User Guide installs the npm packages from there. Publishing to the npm registry or CocoaPods trunk is out of scope for v0.1.
 
 ## What the mock can't prove
 

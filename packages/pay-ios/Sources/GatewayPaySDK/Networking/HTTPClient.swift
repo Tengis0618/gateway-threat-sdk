@@ -79,9 +79,9 @@ final class HTTPClient {
         req.setValue("Bearer \(credential)",    forHTTPHeaderField: "Authorization")
         req.setValue("application/json",        forHTTPHeaderField: "Content-Type")
         req.setValue("application/json",       forHTTPHeaderField: "Accept")
-        req.setValue("GatewayPaySDK-iOS/2.0.0", forHTTPHeaderField: "X-Sdk-Version")
+        req.setValue("GatewayPaySDK-iOS/\(SDKInfo.version)", forHTTPHeaderField: "X-Sdk-Version")
         req.setValue("@Gateway/pay-core",       forHTTPHeaderField: "\(headerPrefix)-Gateway")
-        req.setValue("1.0.0",                   forHTTPHeaderField: "\(headerPrefix)-Version")
+        req.setValue(SDKInfo.version,          forHTTPHeaderField: "\(headerPrefix)-Version")
         if let idempotencyKey {
             req.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key")
         }

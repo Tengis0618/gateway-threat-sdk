@@ -108,4 +108,4 @@ To lint the workflow files themselves, install [actionlint](https://github.com/r
 
 - **Updating an action:** let Dependabot do it, or resolve the new tag yourself with `git ls-remote --tags https://github.com/<owner>/<repo>.git '<tag>^{}'` and replace both the SHA and the version comment. `check-pinned-actions.sh` rejects tags.
 - **Adding a workflow:** start from `permissions: contents: read`, pin every action, set `persist-credentials: false` on checkout, and add a `timeout-minutes`.
-- **Node versions:** CI tests Node 22 and 24. `package.json` still says `node >=20.10.0`, and Node 20 has reached end of life; raise that floor in Phase 4.
+- **Node versions:** CI tests Node 22 and 24, matching the `node >=22.12.0` floor in `package.json`. When the floor moves, update the CI matrix, the `engines` fields and the tsup `target`s together.

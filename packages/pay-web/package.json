@@ -1,6 +1,6 @@
 {
   "name": "@gateway/pay-web",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -28,14 +28,14 @@
   "type": "module",
   "sideEffects": false,
   "dependencies": {
-    "@gateway/pay-core": "workspace:^"
+    "@gateway/pay-core": "workspace:^",
+    "@types/applepayjs": "^14.0.9"
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
     "eslint": "9.39.5",
     "@testing-library/dom": "^10.4.2",
-    "@types/applepayjs": "^14.0.9",
-    "@types/node": "^20.19.41",
+    "@types/node": "22.20.7",
     "jsdom": "^29.1.1",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3",

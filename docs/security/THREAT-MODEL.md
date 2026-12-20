@@ -4,7 +4,7 @@ Threat model for Gateway Pay SDK, read alongside [ARCHITECTURE.md](ARCHITECTURE.
 
 - **Status:** Phase 2 mitigated T1-T13. Steps 3.3 and 3.4 mitigated T14. T15 is partial until Phase 4's release check.
 - **Method:** STRIDE applied to each trust boundary. Risk is likelihood × impact.
-- **Status values:** `Open` (not addressed), `Partial`, `Mitigated`, `Accepted`. All tests named here are planned unless marked otherwise.
+- **Status values:** `Open` (not addressed), `Partial`, `Mitigated`, `Accepted`. Every test named in a "Done" line exists; `pnpm check:threat-model` checks this.
 - **Review:** update this document whenever an endpoint, credential or data flow changes.
 - **Traceability:** `pnpm check:threat-model` (`scripts/check-threat-model.mjs`) fails if a mitigated threat names no tests, or names a test file, Swift test class or test title that doesn't exist.
 
@@ -200,6 +200,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** publish a cleaned snapshot as a new repository with a fresh root commit. Scan it with gitleaks plus a private denylist before release.
 - **Test:** the scans must pass on a fresh clone of the release snapshot.
 - **Done:** Step 3.3. `secret-scan.yml` runs gitleaks over the full history, and `identifier-check.yml` checks tracked files, every commit and every commit message against a list kept only in the `IDENTIFIER_DENYLIST` secret. Still to do in Phase 4: the release check on a fresh clone.
+- **Done:** Step 4.1. The podspecs no longer carry a personal email address; the author is a GitHub noreply address.
 
 ## Controls already in place
 

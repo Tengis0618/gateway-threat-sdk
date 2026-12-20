@@ -1,46 +1,57 @@
 # example-ios
 
-Minimal SwiftUI demo of `GatewayPaySDK`. Because an Xcode project is a binary directory (`.xcodeproj` contains a `project.pbxproj` that Xcode owns), this folder ships only the Swift sources, the Podfile, and the entitlements template. You bootstrap the project in Xcode.
+A SwiftUI demo of `GatewayPaySDK`. It asks a merchant server for a payment intent, passes the returned `clientSecret` to `GatewayPaySDK.authorize`, and shows the result. The merchant server sets the price and confirms the order from the gateway's webhook; the app never does.
 
-## Bootstrap (once)
+The Xcode project is generated from [project.yml](project.yml) by XcodeGen. It compiles `ExampleApp/` in place and links `../../packages/pay-ios` as a local Swift package, so changes to the app or the SDK show up on the next build.
 
-1. In Xcode → **File → New → Project → App**:
-   - Product Name: `ExampleApp`
-   - Interface: **SwiftUI**
-   - Language: **Swift**
-   - iOS Deployment Target: **15.0**
-   - Save to `apps/example-ios/` (uncheck "Create Git repository")
+## Set up (once)
 
-2. Delete the auto-generated `ExampleAppApp.swift` and `ContentView.swift`. Replace them with the copies checked in here at [ExampleApp/ExampleAppApp.swift](ExampleApp/ExampleAppApp.swift) and [ExampleApp/ContentView.swift](ExampleApp/ContentView.swift).
+From this folder, on macOS:
 
-3. In the target's **Signing & Capabilities**:
-   - Add the **Apple Pay** capability.
-   - Reference the checked-in [ExampleApp/ExampleApp.entitlements](ExampleApp/ExampleApp.entitlements) — it reads the merchant ID from `GATEWAY_MERCHANT_ID` in `Secrets.xcconfig`.
-
-4. Close Xcode. From this folder:
-
+1. Install XcodeGen:
    ```bash
-   pod install
+   brew install xcodegen
+   ```
+2. Create your local configuration:
+   ```bash
+   cp Secrets.example.xcconfig Secrets.xcconfig
+   ```
+   Fill in `Secrets.xcconfig`. It's git-ignored, so real values stay out of the repository:
+
+   | Setting | Value |
+   |---|---|
+   | `GATEWAY_BASE_URL` | The gateway, including any path prefix such as `/sdk/applepay`. HTTPS, except for `localhost`. |
+   | `GATEWAY_MERCHANT_URL` | The merchant server whose `POST /checkout` returns a `clientSecret`, for example `apps/merchant-demo`. |
+   | `GATEWAY_HEADER_PREFIX` | Optional. Prefix of the SDK identification headers; defaults to `X-Pay`. |
+   | `GATEWAY_MERCHANT_ID` | The `appleMerchantId` that the gateway returns from `/v1/session`. |
+   | `GATEWAY_BUNDLE_ID`, `GATEWAY_DEVELOPMENT_TEAM` | An App ID with Apple Pay enabled and linked to that merchant ID, and its team. |
+
+   Write URLs as `https:/$()/host`, because xcconfig treats `//` as the start of a comment. `project.yml`, `Info.plist` and the entitlements read these values, so none of them need editing.
+3. Generate and open the project:
+   ```bash
+   xcodegen generate
+   ```
+   ```bash
+   open ExampleApp.xcodeproj
    ```
 
-   From now on open `ExampleApp.xcworkspace` (the workspace CocoaPods generated), not the raw `.xcodeproj`.
+Run `xcodegen generate` again after adding or removing files, editing `project.yml`, or changing the bundle ID, team or merchant ID.
 
 ## Run
 
-- Open `ExampleApp.xcworkspace`.
-- Select an iPhone simulator (Apple Pay works in the simulator with test cards from Wallet) or a real device with a linked Apple Pay card.
-- **Product → Scheme → Edit Scheme → Run → Arguments → Environment Variables** → set `GATEWAY_KEY` and `GATEWAY_BASE_URL`, or fill in `Secrets.xcconfig` (see `Secrets.example.xcconfig`).
-- ⌘R.
+Pick a simulator or a device and press ⌘R. When launched from Xcode, `GATEWAY_BASE_URL`, `GATEWAY_MERCHANT_URL` and `GATEWAY_HEADER_PREFIX` set under Product → Scheme → Edit Scheme → Run → Environment Variables override `Secrets.xcconfig`.
 
-## Apple Pay entitlement
+To try it locally, run the mock gateway and the merchant demo as described in [Developer-Doc.md](../../Developer-Doc.md) section 9.
 
-Your merchant ID may be owned by the gateway's Apple Developer team, not yours. To actually complete a payment sheet against Apple's servers you must either:
+## Simulator or device
 
-- be a member of the gateway's team (they'll add you and provision the ID for your device), or
-- provision your own merchant ID in your own team, update the entitlement, and register that ID with the gateway backend.
+- **Simulator:** the Apple Pay sheet appears with a "Simulated Instrument", but its token has empty `paymentData`. The SDK refuses to send it and fails with `VALIDATION_FAILED`. That's expected; use it to check the flow up to the sheet.
+- **Device:** a real payment needs an iPhone signed in to an App Store Connect sandbox tester with an Apple sandbox test card, a merchant ID and App ID set up as above, and a gateway that can process sandbox tokens. A device can't reach `localhost` on your Mac, so point both URLs at hosts it can reach.
 
-Without a valid merchant-ID setup, `PKPaymentAuthorizationController` returns `false` for `canMakePayments()` and the "Pay with Apple Pay" button fails to present the sheet.
+If `canMakePayments()` returns `false`, the merchant ID, App ID or entitlement doesn't match. The merchant ID may belong to the gateway's Apple Developer team rather than yours; in that case, ask to join that team, or create your own merchant ID and register it with the gateway.
 
-## Local pay-ios (not a released pod)
+## CocoaPods
 
-The Podfile points at `../../packages/pay-ios` via `:path`, so it consumes your working-tree changes directly. If you want to point at a released tag from CocoaPods trunk instead, swap the line for `pod 'GatewayPaySDK', '~> 2.0'`.
+The default setup uses Swift Package Manager: open the `.xcodeproj` and don't run `pod install`. The [Podfile](Podfile) is kept to check that `GatewayPaySDK.podspec` builds. It points at the repository root, where `GatewayPaySDK.podspec` lives, with `:path`; to use it, remove the local package from `project.yml` first, so the SDK isn't linked twice.
+
+More detail, including troubleshooting, is in [Developer-Doc.md](../../Developer-Doc.md) section 10.

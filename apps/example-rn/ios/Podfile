@@ -45,7 +45,7 @@ target 'ExampleRN' do
     end
   end
 
-  pod 'GatewayPaySDK', :path => '../../../packages/pay-ios'
+  pod 'GatewayPaySDK', :path => '../../..'
 
   # CocoaPods owns the project's base xcconfigs, so pull the local secrets in through them.
   post_integrate do |installer|
