@@ -7,7 +7,7 @@ export default defineConfig({
     dts: { entry: ["src/index.ts", "src/testing.ts", "src/simulator.ts"], compilerOptions: { ignoreDeprecations: "6.0" } },
     sourcemap: true,
     clean: true,
-    target: "node20",
+    target: "node22",
     platform: "neutral",
     external: [/^node:/, "hono", "@hono/node-server", /^@gateway\//],
 });

@@ -66,3 +66,6 @@ apps/example-ios/ExampleApp.xcodeproj/
 apps/example-rn/env.generated.ts
 apps/example-rn/ios/Secrets.xcconfig
 apps/example-rn/ios/.xcode.env.local
+
+# Release tarballs from pnpm pack (Developer-Doc.md §15)
+/release/

@@ -1,4 +1,5 @@
-const SDK_VERSION = "1.0.0";
+/** Sent as `<prefix>-Version`. Keep in step with the package versions; `version.test.ts` checks it. */
+export const SDK_VERSION = "0.1.0";
 
 export const DEFAULT_HEADER_PREFIX = "X-Pay";
 

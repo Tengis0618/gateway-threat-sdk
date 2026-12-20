@@ -1,11 +1,11 @@
 {
   "name": "gateway-pay-sdk",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "",
   "packageManager": "pnpm@9.12.0",
   "engines": {
-    "node": ">=20.10.0",
+    "node": ">=22.12.0",
     "pnpm": ">=9.0.0"
   },
   "scripts": {
