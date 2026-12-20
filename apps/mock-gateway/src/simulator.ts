@@ -30,7 +30,9 @@ function toMinorUnits(amount: string): number {
     return Number.parseInt(`${whole}${fraction}`, 10);
 }
 
-export function installSimulatedApplePay(target: Target = globalThis as Target, options: SimulatorOptions = {}) {
+/** `on` is the object to install it on, usually `window`; defaults to `globalThis`. */
+export function installSimulatedApplePay(on: object = globalThis, options: SimulatorOptions = {}) {
+    const target = on as Target;
     const record: SimulatorRecord = { merchantValidated: false, aborted: false };
     const previous = target.ApplePaySession;
 

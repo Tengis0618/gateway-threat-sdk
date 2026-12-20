@@ -10,7 +10,7 @@ const simulate = env.VITE_SIMULATE_APPLE_PAY === "true";
 // Simulated Apple Pay lets the whole flow run against the mock gateway in any browser.
 if (simulate) {
     const { installSimulatedApplePay } = await import("@gateway/mock-gateway/simulator");
-    installSimulatedApplePay(window as never);
+    installSimulatedApplePay(window);
 }
 
 const pay = new GatewayPay({
