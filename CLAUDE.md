@@ -2,11 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Gateway Pay SDK: client SDKs for taking Apple Pay payments through a payment gateway, for web, iOS and React Native. [Developer-Doc.md](Developer-Doc.md) has full per-package setup and a troubleshooting table; [Merchant-Doc.md](Merchant-Doc.md) is the merchant integration guide.
+Gateway Pay SDK: client SDKs for taking Apple Pay payments through a payment gateway, for web, iOS and React Native. [Developer-Doc.md](Developer-Doc.md) has full per-package setup and a troubleshooting table; [Merchant-Doc.md](Merchant-Doc.md) is the User Guide for installing and using the packages.
 
 ## Commands
 
-pnpm 9 + Turborepo workspace (Node >= 20.10). Run from the repo root unless noted. There is no root `test` or `typecheck` script.
+pnpm 9 + Turborepo workspace (Node >= 22.12). Run from the repo root unless noted. There is no root `test` or `typecheck` script.
 
 ```bash
 pnpm install
@@ -78,6 +78,8 @@ Example apps read gateway URLs, merchant IDs, bundle IDs and team IDs from git-i
 - `pnpm check:audit` (after `pnpm install`) fails on a high or critical advisory in a published package's runtime dependencies. Accepted exceptions for tooling and the example apps are in `docs/security/DEPENDENCIES.md`; update it when you add an override or accept an advisory.
 - `pay-core` uses zod 4: `z.url()`, `z.uuid()`, `z.iso.datetime()`, `z.record(key, value)`, and `error.issues` (not `errors`). Give every array schema a `.max()`, in Swift too.
 - `pay-react-native` jest maps `@gateway/pay-core` to its source, so those tests don't need core built. `pay-web` tests, the mock gateway and `example-*` resolve built output.
+- Apps install the Swift SDK through the root `Package.swift` and `GatewayPaySDK.podspec`, which point at `packages/pay-ios/Sources`; `packages/pay-ios/Package.swift` is the one with the tests. Keep the two `Package.swift` files in step.
+- One version across every package, both podspecs and both SDKs' version headers; `version.test.ts` enforces it. The release steps are in Developer-Doc.md §15.
 - tsup builds use `tsconfig.tsup.json` because the regular `tsconfig.json` is composite. They set `"ignoreDeprecations": "6.0"` because tsup passes `baseUrl` to the TypeScript 6 declaration build; `apps/mock-gateway` sets it in `tsup.config.ts`.
 
 ## Conventions
