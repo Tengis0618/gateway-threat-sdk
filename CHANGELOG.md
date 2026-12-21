@@ -34,6 +34,6 @@ The first public release: a reference implementation of Apple Pay through a paym
 - Session tokens are kept in memory only, credentials are redacted from error messages, and iOS logs contain only status, method, path and request ID.
 - A malformed iOS Apple Pay token is rejected instead of being sent with default values.
 - A second `authorize()` while one is running fails with `PAYMENT_IN_PROGRESS` instead of overwriting the first.
-- Dependency advisories triaged: none remain in the published packages' runtime dependencies. Accepted exceptions for development tooling are listed in [DEPENDENCIES.md](docs/security/DEPENDENCIES.md).
+- Dependency advisories triaged: none remain in the published packages' runtime dependencies. Accepted exceptions for development tooling, re-checked before release, are listed in [DEPENDENCIES.md](docs/security/DEPENDENCIES.md).
 
 [0.1.0]: https://github.com/Tengis0618/gateway-threat-sdk/releases/tag/v0.1.0

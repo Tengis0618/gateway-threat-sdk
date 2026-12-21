@@ -2,7 +2,7 @@
 
 Threat model for Gateway Pay SDK, read alongside [ARCHITECTURE.md](ARCHITECTURE.md), which defines the components, boundaries (B1-B6) and invariants used here.
 
-- **Status:** Phase 2 mitigated T1-T13. Steps 3.3 and 3.4 mitigated T14. T15 is partial until Phase 4's release check.
+- **Status:** Phase 2 mitigated T1-T13. Steps 3.3 and 3.4 mitigated T14. The Step 4.4 release check mitigated T15. No threat is open.
 - **Method:** STRIDE applied to each trust boundary. Risk is likelihood × impact.
 - **Status values:** `Open` (not addressed), `Partial`, `Mitigated`, `Accepted`. Every test named in a "Done" line exists; `pnpm check:threat-model` checks this.
 - **Review:** update this document whenever an endpoint, credential or data flow changes.
@@ -78,7 +78,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 | T12 | Concurrent `authorize()` calls overwrite state | AC2 | A7 | Medium | Medium | Medium | SDK | Mitigated |
 | T13 | Weak or inconsistent validation across platforms | AC1 | A1, A7 | Medium | Medium | Medium | SDK, Mock | Mitigated |
 | T14 | Dependency or script compromise | AC5 | A3, A8 | Medium | High | Medium | Repo | Mitigated |
-| T15 | Confidential data exposed in the repository | AC6 | A2, A8 | Medium | High | High | Repo | Partial |
+| T15 | Confidential data exposed in the repository | AC6 | A2, A8 | Medium | High | High | Repo | Mitigated |
 
 ### T1: Amount or order tampering
 
@@ -193,14 +193,16 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Residual risk (Accepted):** the script from Apple can't be pinned with SRI because Apple may update it at the same URL. A compromised dependency or injected script in a merchant's page can reach anything the SDK holds there.
 - **Done:** Step 3.3. Every workflow action is pinned to a commit SHA, enforced by `scripts/check-pinned-actions.sh` in CI; `dependency-review.yml` blocks pull requests that add high or critical advisories; Dependabot proposes updates after a 14-day cooldown; CodeQL scans JavaScript/TypeScript and Swift. Tests: `scripts/check-pinned-actions.sh` in the Repository checks job.
 - **Done:** Step 3.4. Advisories triaged in [DEPENDENCIES.md](DEPENDENCIES.md): the one in a published package (`zod`, GHSA-mrhx-c7xc-m3w5) is fixed by moving `pay-core` to zod 4, and the rest are in development tooling, fixed by upgrades and overrides or recorded as accepted exceptions. Tests: `pnpm check:audit` (`scripts/check-audit.mjs`) fails on any high or critical advisory in a published package's runtime dependencies, in the `Dependency audit` workflow on every pull request and daily; it was checked to fail on the old zod 3 lockfile.
+- **Done:** Step 4.4. Re-triaged before release: new tooling advisories were fixed with in-major overrides and the rest recorded in [DEPENDENCIES.md](DEPENDENCIES.md); none are in a published package. Tests: `pnpm check:audit`.
 
 ### T15: Confidential data exposed in the repository
 
 - **Issue:** the source and history contain environment-specific identifiers and internal diagnostics, as well as committed `node_modules`. Scans found no private keys or live key patterns.
 - **Mitigation:** publish a cleaned snapshot as a new repository with a fresh root commit. Scan it with gitleaks plus a private denylist before release.
 - **Test:** the scans must pass on a fresh clone of the release snapshot.
-- **Done:** Step 3.3. `secret-scan.yml` runs gitleaks over the full history, and `identifier-check.yml` checks tracked files, every commit and every commit message against a list kept only in the `IDENTIFIER_DENYLIST` secret. Still to do in Phase 4: the release check on a fresh clone.
-- **Done:** Step 4.1. The podspecs no longer carry a personal email address; the author is a GitHub noreply address.
+- **Done:** Step 3.3. `secret-scan.yml` runs gitleaks over the full history, and `identifier-check.yml` checks tracked files, every commit and every commit message against a list kept only in the `IDENTIFIER_DENYLIST` secret. Tests: `scripts/check-identifiers.sh` and gitleaks in CI, on every push and pull request.
+- **Done:** Step 4.1. The podspecs no longer carry a personal email address; the author is a GitHub noreply address. Tests: the identifier check covers the podspecs with every other tracked file.
+- **Done:** Step 4.4, the release check on a fresh clone of `main` at `a8fa2b6` (28 commits): `gitleaks git` found no leaks in the full history, `No banned identifiers` passed on that commit, every commit author is a GitHub noreply address, and the README quick start ran from the clone without any local files. Tests: the same two scans, which keep running on every push.
 
 ## Controls already in place
 

@@ -239,6 +239,8 @@ Delete this guide or move it to `docs/` when the work is complete.
 
 ### Step 4.4: Release check
 
+**Status: partly done** on `release/v0.1.0` (not committed yet). On a fresh clone of `main` at `a8fa2b6`: the README quick start ran from nothing to an `AUTHORIZED` payment confirmed by the signed webhook, with no README changes needed; `gitleaks git` found no leaks in the 28 commits; every check on `main` passed, including `No banned identifiers`. T15 is now `Mitigated`, so all 15 threats are. Accepted advisories were re-triaged in DEPENDENCIES.md, and fixable ones were overridden. Still open: written permission to publish, the sandbox key rotation, and the real payment (skipped for now).
+
 Run this on a fresh clone:
 
 - [ ] Written permission to publish is confirmed

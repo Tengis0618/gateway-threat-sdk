@@ -46,14 +46,27 @@ What changed:
 - **TypeScript 6.0.3 everywhere** except `example-rn` (see below). TypeScript 7 isn't supported by `typescript-eslint` yet.
 - **`@hono/node-server` 1 → 2.1.11 and `hono` 4.13.23** in the mock gateway and merchant demo, checked by starting the mock gateway over HTTP and HTTPS.
 - **Small tooling bumps:** `turbo` 2.11.13, `prettier` 3.10.1, `fast-check` 4.11.0, `@testing-library/dom` 10.4.2.
-- **Overrides** for transitive tooling dependencies, each within its major version: `brace-expansion`, `cross-spawn`, `js-yaml`, `nanoid`, `postcss`, `source-map-js`, `terser`, `undici`.
+- **Overrides** for transitive tooling dependencies, each within its major version (more were added in Step 4.4, below): `brace-expansion`, `cross-spawn`, `js-yaml`, `nanoid`, `postcss`, `source-map-js`, `terser`, `undici`.
+
+## Re-triage, Step 4.4 (2026-12-22)
+
+The release check found new advisories in development tooling since Step 3.4, none in a published package. Fixed versions within the same major had been public for more than 14 days, so they were added as overrides: `baseline-browser-mapping`, `body-parser`, `brace-expansion` 2, `browserslist`, `compression`, `fast-xml-parser` 5, `joi`, `launch-editor`, `qs` and `semver` 6 and 7. They are all in React Native's CLI, dev server and build tools or in `@changesets/cli`; the JS tests, a production Metro bundle of `example-rn` and `react-native config` still pass with them.
+
+| | Before | After |
+|---|---|---|
+| `pnpm audit` (all) | 33 (0 critical, 14 high) | 11 (0 critical, 2 high) |
+| `pnpm audit --prod` | | 5 (0 critical, 2 high) |
+| In published packages' runtime dependencies | **0** | **0** |
 
 ## Accepted exceptions
 
+Re-checked on 2026-12-22. Each remaining fix needs a new major version of the package or of the tool that depends on it.
+
 | Advisories | Where | Why accepted | Revisit |
 |---|---|---|---|
-| About 52, including 1 critical (`shell-quote`) and highs in `ws`, `node-forge`, `joi`, `image-size`, `compression`, `launch-editor`, `body-parser` | React Native 0.75's CLI, dev server and Metro, used by `apps/example-rn` and as dev dependencies of `pay-react-native` | Development tooling only: none of it is in the published `pay-react-native` package, which ships its compiled source and depends only on `pay-core`. Most fixes need a newer React Native, where 0.x minors are breaking. Don't expose the Metro dev server to an untrusted network. | When React Native is upgraded, as its own project |
-| 3 (`browserslist`, `baseline-browser-mapping`) | Babel in `example-rn` and `pay-react-native`'s build | Build-time only, tied to the React Native toolchain. | With the React Native upgrade |
+| 2 high (`image-size` 1.2.1) | Metro 0.80, React Native 0.75's bundler and dev server, used by `apps/example-rn` | Development tooling only; the fix is in `image-size` 2. Don't expose the Metro dev server to an untrusted network. | When React Native is upgraded, as its own project |
+| 1 low, 1 moderate (`fast-xml-parser` 4.5.7) | React Native 0.75's CLI (`cli-doctor`, `cli-platform-*` 14) | Development tooling only; the fix is in `fast-xml-parser` 5, which the 14.x CLI doesn't use. | With the React Native upgrade |
+| 4 moderate (`glob` 7-9, `minimatch` 8) | React Native's codegen and `react-native-builder-bob`, which builds `pay-react-native` | Build-time only and given trusted patterns; the fixes are in `glob` 13 and `minimatch` 11. None of it is in the published package, which ships its compiled source and depends only on `pay-core`. | With the React Native upgrade |
 | 1 low (`esbuild` 0.27.7) | `tsup`'s bundler | Build-time only; the fix is in esbuild 0.28, which `tsup` 8.5 doesn't accept. | When `tsup` allows esbuild 0.28 |
 | `example-rn` stays on TypeScript 5 | `apps/example-rn` | `@react-native/typescript-config` 0.75 targets TypeScript 5. | With the React Native upgrade |
 
