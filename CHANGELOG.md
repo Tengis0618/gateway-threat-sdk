@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Every package (`@gateway/pay-core`, `@gateway/pay-web`, `@gateway/pay-react-native`, `@gateway/pay-server` and `GatewayPaySDK`) shares one version number.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-23
 
 The first public release: a reference implementation of Apple Pay through a payment gateway, with the security controls in [docs/security/THREAT-MODEL.md](docs/security/THREAT-MODEL.md). Installed from the GitHub release; see the [User Guide](Merchant-Doc.md#2-installation).
 
@@ -35,5 +35,12 @@ The first public release: a reference implementation of Apple Pay through a paym
 - A malformed iOS Apple Pay token is rejected instead of being sent with default values.
 - A second `authorize()` while one is running fails with `PAYMENT_IN_PROGRESS` instead of overwriting the first.
 - Dependency advisories triaged: none remain in the published packages' runtime dependencies. Accepted exceptions for development tooling, re-checked before release, are listed in [DEPENDENCIES.md](docs/security/DEPENDENCIES.md).
+
+### Known limitations
+
+- **No real payment has been made with this release.** It has been tested against the included mock gateway, with a simulated Apple Pay sheet on the web and a stubbed network in the Swift tests. The real Apple Pay sheet, Apple's merchant validation, decryption of a real token and a live gateway are untested. Make a sandbox payment on a real iPhone or a verified domain before relying on it; see [Testing](Merchant-Doc.md#10-testing).
+- It is not certified with any payment processor.
+- Android has no native payment flow; React Native falls back to the web checkout.
+- The packages aren't on the npm registry or CocoaPods trunk.
 
 [0.1.0]: https://github.com/Tengis0618/gateway-threat-sdk/releases/tag/v0.1.0

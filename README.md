@@ -2,7 +2,7 @@
 
 Client SDKs for accepting **Apple Pay** through a payment gateway, on the **web**, in **native iOS** apps and in **React Native** apps, plus Node helpers for the merchant's server and a mock gateway to develop against.
 
-> **This is a reference implementation, not a certified payment product.** It shows how an Apple Pay integration can keep amounts, credentials and fulfilment on the server, and it is tested against the included mock gateway. It has not been certified with a payment processor. Review it, and any gateway you connect it to, against [docs/security/](docs/security/) before taking real payments.
+> **This is a reference implementation, not a certified payment product.** It shows how an Apple Pay integration can keep amounts, credentials and fulfilment on the server, and it is tested against the included mock gateway with a simulated Apple Pay sheet. It has not yet made a payment with a real Apple Pay sheet or gateway, and it has not been certified with a payment processor. Review it, and any gateway you connect it to, against [docs/security/](docs/security/) before taking real payments.
 
 ## Packages
 

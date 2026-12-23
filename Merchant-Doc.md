@@ -574,7 +574,7 @@ The SDKs work with any gateway that implements the endpoints in §1 and the cont
 
 ## 12. Limitations and support
 
-- **Reference implementation.** v0.1 has been tested against the repository's mock gateway, not certified with a payment processor. Review it, and your gateway, against [docs/security/](docs/security/) before taking real payments.
+- **Reference implementation.** v0.1 has been tested against the repository's mock gateway with a simulated Apple Pay sheet. It has not yet made a payment with a real Apple Pay sheet or gateway, and it isn't certified with a payment processor. Make a sandbox payment first (§10). Review it, and your gateway, against [docs/security/](docs/security/) before taking real payments.
 - **Distribution.** Install from the GitHub release (§2). The npm registry and CocoaPods trunk aren't used yet.
 - **Android** has no native payment flow; React Native falls back to your web checkout.
 - **Versions.** Only the latest 0.1.x release is supported. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
