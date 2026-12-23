@@ -1,13 +1,15 @@
 # Phase 2-4 Implementation Guide
 
-How to take this repository from its current baseline to the v0.1 release. Phase 1 is complete: its output is in [docs/security/](docs/security/), and threat IDs (T1-T15) and requirement IDs (G1-G27) below refer to those documents.
+> **Historical record.** This is the plan the v0.1 release was built from, kept for context. Steps 2.0 to 4.4 are complete; Step 4.5 publishes the release. For how things work now, see [Developer-Doc.md](../../Developer-Doc.md) and [docs/security/](../security/).
+
+How to take this repository from its current baseline to the v0.1 release. Phase 1 is complete: its output is in [docs/security/](../security/), and threat IDs (T1-T15) and requirement IDs (G1-G27) below refer to those documents.
 
 ## Ground rules
 
 - **This repository is public.** Every commit is visible, and deleting one later doesn't undo that.
 - **Real values never enter git.** Gateway URLs, merchant IDs, team IDs and API keys stay in git-ignored `.env.local` and `Secrets.xcconfig` files. Tests use `example.com` hosts and clearly fake keys.
 - **One branch and pull request per step.** For example, `fix/2.0-quick-fixes`. Merge to `main` only when that step's "Done when" list passes.
-- **Every step updates the threat model.** Change the threat's status in [THREAT-MODEL.md](docs/security/THREAT-MODEL.md) in the same pull request.
+- **Every step updates the threat model.** Change the threat's status in [THREAT-MODEL.md](../security/THREAT-MODEL.md) in the same pull request.
 - **Contract changes go in both languages.** Update TypeScript and Swift together.
 
 Before every push:
@@ -35,7 +37,7 @@ swift test
 | Task | Why |
 |---|---|
 | Confirm in writing that you own this code or may publish it | The repository is already public, so settle this first. Make it private if the answer isn't clear yet |
-| Rotate the sandbox API key | It was exposed in a working session, although not in git |
+| Rotate the sandbox API key (done) | It was exposed in a working session, although not in git |
 | Copy local config into this folder: `.env.local`, `Secrets.xcconfig`, `.certs/` | Git-ignored files aren't part of the repository |
 
 ## Phase 2: Main fixes
@@ -75,7 +77,7 @@ Threats: T4, T5, T9, T10, T12, plus bugs found during review.
 Threats: T1, T2, T3. Requirements: G1-G5, G19, G21, G26.
 
 1. Create `apps/mock-gateway`, a Hono service that tests can call in-process with `app.request()`. It reuses the zod schemas from `@gateway/pay-core`.
-2. Add its safety limits first, following [ADR 0003](docs/security/adr/0003-mock-gateway-scope.md): it refuses to start with `NODE_ENV=production`, makes no calls to Apple, stores data in memory only, and accepts only fake tokens that carry a mock marker.
+2. Add its safety limits first, following [ADR 0003](../security/adr/0003-mock-gateway-scope.md): it refuses to start with `NODE_ENV=production`, makes no calls to Apple, stores data in memory only, and accepts only fake tokens that carry a mock marker.
 3. Implement the routes:
 
 | Route | Caller | Purpose |
@@ -89,7 +91,7 @@ Threats: T1, T2, T3. Requirements: G1-G5, G19, G21, G26.
 
 4. Replace `apiKey` with `clientSecret` in all three SDKs and remove `amount` from what clients send. The amount shown in the sheet comes from the gateway.
 5. Add a small merchant server demo that creates intents and receives webhooks.
-6. Update the example apps and [Merchant-Doc.md](Merchant-Doc.md).
+6. Update the example apps and [Merchant-Doc.md](../../Merchant-Doc.md).
 
 **Done when:** no SDK accepts an API key, the examples run against the mock, and tampered-amount, reused-secret, expired-secret and wrong-origin tests pass.
 
@@ -141,7 +143,7 @@ Threats: T6, T7. Requirements: G9, G10, G22, G24.
 - Add TLS 1.2+ and HSTS settings to the mock when TLS is on.
 - Add CSP guidance to the merchant guide.
 
-Certificate pinning stays out of v0.1, as [ADR 0002](docs/security/adr/0002-no-certificate-pinning.md) explains.
+Certificate pinning stays out of v0.1, as [ADR 0002](../security/adr/0002-no-certificate-pinning.md) explains.
 
 **Done when:** T6 and T7 tests pass on TypeScript and Swift.
 
@@ -172,7 +174,7 @@ A Playwright test in WebKit would add a real browser engine, real CORS and the e
 
 ### Step 3.3: Add CI
 
-**Status: done**, merged to `main`. The workflows, the repository settings they need, and how to run each check locally are in [docs/ci.md](docs/ci.md). The settings in its "Setup" section have to be done by hand on GitHub.
+**Status: done**, merged to `main`. The workflows, the repository settings they need, and how to run each check locally are in [docs/ci.md](../ci.md). The settings in its "Setup" section have to be done by hand on GitHub.
 
 Pin every action to a commit SHA and set minimal `permissions`.
 
@@ -191,7 +193,7 @@ Also add `.github/dependabot.yml` for npm and GitHub Actions.
 
 ### Step 3.4: Triage dependencies
 
-**Status: done** on `phase3/3.4-deps`. The triage, the changes and the accepted exceptions are in [docs/security/DEPENDENCIES.md](docs/security/DEPENDENCIES.md). In short: `pay-core` moved to zod 4 to fix the only advisory in a published package, the tooling moved to vitest 4 and TypeScript 6 with in-major overrides for the rest, the React Native toolchain is an accepted exception until its own upgrade, and `pnpm check:audit` gates published packages in the new `Dependency audit` workflow. T14 is `Mitigated`.
+**Status: done**, merged to `main`. The triage, the changes and the accepted exceptions are in [docs/security/DEPENDENCIES.md](../security/DEPENDENCIES.md). In short: `pay-core` moved to zod 4 to fix the only advisory in a published package, the tooling moved to vitest 4 and TypeScript 6 with in-major overrides for the rest, the React Native toolchain is an accepted exception until its own upgrade, and `pnpm check:audit` gates published packages in the new `Dependency audit` workflow. T14 is `Mitigated`.
 
 1. Run `pnpm audit --prod` and `pnpm audit`.
 2. Separate what ships in packages from example and development tooling.
@@ -207,7 +209,7 @@ The clean snapshot is already done, so this phase needs no history rewrite. It o
 
 ### Step 4.1: Tidy the code
 
-**Status: done** on `phase4/4.1-tidy` (not committed yet).
+**Status: done**, merged to `main`.
 
 - Set one version number everywhere. Done: `0.1.0` in the four packages, both podspecs and both SDKs' version headers (`SDK_VERSION` in core, `SDKInfo.version` in Swift); `version.test.ts` fails if they drift.
 - Fix the podspecs. Done: homepage and source point to this repository, the author is a GitHub noreply address, both use `v<version>` tags, and the React Native pod requires the matching `GatewayPaySDK` version.
@@ -218,7 +220,7 @@ The clean snapshot is already done, so this phase needs no history rewrite. It o
 
 ### Step 4.2: Write the public docs
 
-**Status: done** on `phase4/4.1-tidy` (not committed yet). `README.md`, `SECURITY.md` and `CHANGELOG.md` are new; `Merchant-Doc.md` is now the User Guide (installation from the GitHub release with npm, Swift Package Manager or CocoaPods, a quick start, platform guides and a reference); `Developer-Doc.md` gained a Releasing section. To make those installation steps work, the repository root now has a `Package.swift` and the `GatewayPaySDK.podspec`, both pointing at `packages/pay-ios/Sources`. T15 stays `Partial` until the release check in Step 4.4. This guide stays until Phase 4 is complete.
+**Status: done**, merged to `main`. `README.md`, `SECURITY.md` and `CHANGELOG.md` are new; `Merchant-Doc.md` is now the User Guide (installation from the GitHub release with npm, Swift Package Manager or CocoaPods, a quick start, platform guides and a reference); `Developer-Doc.md` gained a Releasing section. To make those installation steps work, the repository root now has a `Package.swift` and the `GatewayPaySDK.podspec`, both pointing at `packages/pay-ios/Sources`.
 
 | File | Contents |
 |---|---|
@@ -228,9 +230,11 @@ The clean snapshot is already done, so this phase needs no history rewrite. It o
 | `Developer-Doc.md`, `Merchant-Doc.md` | Updated for the payment intent model |
 | `docs/security/*` | Final threat statuses and residual risks |
 
-Delete this guide or move it to `docs/` when the work is complete.
+This guide moved to `docs/history/` at the end of Step 4.4.
 
 ### Step 4.3: Configure GitHub
+
+**Status: done.** The settings, including the rulesets for `main` and release tags, are described in [docs/ci.md](../ci.md).
 
 - Protect `main`: require pull requests and passing checks.
 - Turn on secret scanning with push protection.
@@ -239,20 +243,22 @@ Delete this guide or move it to `docs/` when the work is complete.
 
 ### Step 4.4: Release check
 
+**Status: done**, except the real payment, which v0.1 ships without. On a fresh clone of `main` at `a8fa2b6`: the README quick start ran from nothing to an `AUTHORIZED` payment confirmed by the signed webhook, with no README changes needed; `gitleaks git` found no leaks in the 28 commits; every check on `main` passed, including `No banned identifiers`. T15 is now `Mitigated`, so all 15 threats are. Accepted advisories were re-triaged in DEPENDENCIES.md, and fixable ones were overridden. The maintainer confirmed permission to publish. No real payment has been made, and the changelog, README and User Guide say so.
+
 Run this on a fresh clone:
 
-- [ ] Written permission to publish is confirmed
-- [ ] `pnpm install --frozen-lockfile`, `pnpm build`, typecheck, tests, `swift test` and the iOS build all pass
-- [ ] `gitleaks git .` is clean across the full history
-- [ ] The identifier check is clean across all commits and files
-- [ ] The README quick start works from nothing
-- [ ] A real payment passes on a device or verified domain, using a gateway that can process sandbox tokens
-- [ ] Every threat is `Mitigated` or `Accepted`, with the reason recorded
+- [x] Written permission to publish is confirmed
+- [x] `pnpm install --frozen-lockfile`, `pnpm build`, typecheck, tests, `swift test` and the iOS build all pass (in CI on `a8fa2b6`)
+- [x] `gitleaks git .` is clean across the full history
+- [x] The identifier check is clean across all commits and files
+- [x] The README quick start works from nothing
+- [ ] A real payment passes on a device or verified domain, using a gateway that can process sandbox tokens. **Not done for v0.1.**
+- [x] Every threat is `Mitigated` or `Accepted`, with the reason recorded
 
 ### Step 4.5: Publish
 
-Follow [Developer-Doc.md §15](Developer-Doc.md#15-releasing): date the changelog entry, tag `v0.1.0`, and create a GitHub Release with the changelog entry and the four `pnpm pack` tarballs attached, because the User Guide installs the npm packages from there. Publishing to the npm registry or CocoaPods trunk is out of scope for v0.1.
+Follow [Developer-Doc.md §15](../../Developer-Doc.md#15-releasing): date the changelog entry, tag `v0.1.0`, and create a GitHub Release with the changelog entry and the four `pnpm pack` tarballs attached, because the User Guide installs the npm packages from there. Publishing to the npm registry or CocoaPods trunk is out of scope for v0.1.
 
 ## What the mock can't prove
 
-Passing tests against the mock shows how the SDK behaves. It doesn't show that any real gateway is secure. The real Apple Pay sheet, merchant validation and token decryption all need Apple's systems: use an iPhone with a sandbox tester account, and Safari on a verified domain. Any real gateway must meet [GATEWAY-REQUIREMENTS.md](docs/security/GATEWAY-REQUIREMENTS.md).
+Passing tests against the mock shows how the SDK behaves. It doesn't show that any real gateway is secure. The real Apple Pay sheet, merchant validation and token decryption all need Apple's systems: use an iPhone with a sandbox tester account, and Safari on a verified domain. Any real gateway must meet [GATEWAY-REQUIREMENTS.md](../security/GATEWAY-REQUIREMENTS.md).

@@ -10,7 +10,7 @@ All live in `.github/workflows/`. Every action is pinned to a full commit SHA wi
 |---|---|---|---|
 | `ci.yml` → **JS** | push to `main`, every pull request | `pnpm install --frozen-lockfile`, `pnpm build`, then lint, typecheck and every JS test, on Node 22 and 24 | Any of those fails, or the lockfile doesn't match `package.json` |
 | `ci.yml` → **Repository checks** | same | `scripts/check-threat-model.mjs`, `scripts/check-pinned-actions.sh` | A threat names a test that doesn't exist (all T-items), or an action isn't pinned to a SHA (T14) |
-| `ios.yml` | push and pull request touching `packages/pay-ios`, the RN bridge or `fixtures` | `swift test` on macOS, then an iOS Simulator build of `GatewayPaySDK` | Swift tests or the iOS build fail |
+| `ios.yml` | push to `main` and pull requests touching `packages/pay-ios`, the root `Package.swift` or `GatewayPaySDK.podspec`, the RN bridge or `fixtures` | `swift test` on macOS, an iOS Simulator build of `GatewayPaySDK`, a build of the root `Package.swift`, and `pod lib lint --quick` on the root podspec. It doesn't compile the RN bridge | Any of those fails |
 | `codeql.yml` | push to `main`, every pull request, Mondays | CodeQL `security-extended` queries for JavaScript/TypeScript and Swift | Results appear under Security → Code scanning; a pull request shows new alerts |
 | `audit.yml` | push to `main`, every pull request, daily | `scripts/check-audit.mjs`: `pnpm audit --prod`, judged on the published packages only | A published package has a high or critical advisory in its runtime dependencies (T14); see [security/DEPENDENCIES.md](security/DEPENDENCIES.md) |
 | `dependency-review.yml` | every pull request | Dependencies the pull request adds or changes | A new or changed dependency has a high or critical advisory (T14) |
@@ -73,8 +73,8 @@ Settings → Code security:
 
 After the workflows have run once on a pull request, their check names can be selected. Settings → Rules → Rulesets → New branch ruleset, targeting `main`:
 
-1. **Require a pull request before merging.**
-2. **Require status checks to pass**, and add:
+1. **Require a pull request before merging**, with **required approvals set to 0**. GitHub doesn't let you approve your own pull request, so with a single maintainer any higher number blocks every merge. Raise it to 1 when there is a second maintainer. Leave the bypass list empty, so the rules apply to everyone.
+2. **Require status checks to pass**, and add these eight:
    - `JS (Node 22)` and `JS (Node 24)`
    - `Repository checks`
    - `Analyze (javascript-typescript)`
@@ -84,6 +84,16 @@ After the workflows have run once on a pull request, their check names can be se
    - `No banned identifiers`
 3. Don't make the macOS jobs (`Swift tests and iOS build`, `Analyze (swift)`) required. The iOS job only runs when Swift files change, and a required check that never runs blocks the merge; both also wait on GitHub's macOS runners, which can be short of capacity. Check them before merging instead.
 4. **Block force pushes** and **restrict deletions**.
+5. Leave "Require branches to be up to date before merging" off. With several Dependabot pull requests open, it would mean rebasing each one after every merge.
+
+### 6. Protect release tags
+
+Swift Package Manager, CocoaPods and the User Guide's download links all resolve a release by its tag, so a published tag must never move. Settings → Rules → Rulesets → New tag ruleset, targeting `v*`:
+
+1. **Restrict updates**, **restrict deletions** and **block force pushes**.
+2. Leave **Restrict creations** off, so a new release can still be tagged.
+
+If a release is wrong, publish a new version instead of moving the tag. Creating the release is covered in [Developer-Doc.md §15](../Developer-Doc.md#15-releasing).
 
 ## Running the same checks locally
 
