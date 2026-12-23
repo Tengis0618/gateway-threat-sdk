@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
-    "eslint": "9.39.5",
+    "eslint": "10.16.0",
     "@gateway/mock-gateway": "workspace:^",
     "@types/node": "22.20.7",
     "tsup": "^8.5.1",
