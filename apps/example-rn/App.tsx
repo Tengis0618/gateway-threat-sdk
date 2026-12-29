@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { SafeAreaView, ScrollView, StatusBar, Text, TouchableOpacity, View } from "react-native";
-import { GatewayPay, type PaymentResponse } from "@gateway/pay-react-native";
+import { GatewayPay, type PaymentResponse } from "@sudoblessed/gateway-pay-react-native";
 import { env } from "./env.generated";
 
 export default function App() {

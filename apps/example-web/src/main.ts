@@ -1,5 +1,5 @@
-import { GatewayPay, loadApplePaySDK, type PreparedPayment } from "@gateway/pay-web";
-import type { PaymentResponse } from "@gateway/pay-core";
+import { GatewayPay, loadApplePaySDK, type PreparedPayment } from "@sudoblessed/gateway-pay-web";
+import type { PaymentResponse } from "@sudoblessed/gateway-pay-core";
 
 const env = import.meta.env;
 const baseUrl = env.VITE_GATEWAY_BASE_URL;

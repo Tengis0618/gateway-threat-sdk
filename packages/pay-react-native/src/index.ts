@@ -1,7 +1,7 @@
 import { Platform, Linking, NativeModules } from "react-native";
 import {
     authorizeOptionsSchema, validate, assertSecureBaseUrl, GatewayError, ErrorCode, type AuthorizeOptions, type Environment, type PaymentResponse,
-} from "@gateway/pay-core";
+} from "@sudoblessed/gateway-pay-core";
 
 interface NativeGatewayPay {
     configure(environment: Environment, baseUrl: string, headerPrefix: string | null): Promise<void>;
@@ -58,4 +58,4 @@ export class GatewayPay {
     }
 }
 
-export * from "@gateway/pay-core";
+export * from "@sudoblessed/gateway-pay-core";

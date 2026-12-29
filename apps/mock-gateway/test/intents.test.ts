@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GatewayServerClient } from "@gateway/pay-server";
+import { GatewayServerClient } from "@sudoblessed/gateway-pay-server";
 import { createTestMerchant, createMockGateway } from "../src/index";
 import { inProcessFetch } from "../src/testing";
 import { BASE_URL, SHOP_ORIGIN, setup } from "./helpers";
@@ -157,7 +157,7 @@ describe("payments", () => {
 
         const [hook] = t.gateway.store.webhooks;
         expect(hook!.event.type).toBe("payment.declined");
-        const { verifyWebhook } = await import("@gateway/pay-server");
+        const { verifyWebhook } = await import("@sudoblessed/gateway-pay-server");
         expect(verifyWebhook(hook!.body, hook!.headers["X-Pay-Signature"], t.merchant.webhookSecret, { now: t.now }).data).toMatchObject({ id: res.body.id });
 
         await expect(t.server.retrievePayment(String(res.body.id))).resolves.toMatchObject({ status: "DECLINED" });

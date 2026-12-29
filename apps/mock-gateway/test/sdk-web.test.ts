@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // The real web SDK, against the in-process mock gateway, through the Apple Pay simulator.
 import { afterEach, describe, expect, it } from "vitest";
-import { GatewayPay } from "@gateway/pay-web";
-import { verifyWebhook } from "@gateway/pay-server";
+import { GatewayPay } from "@sudoblessed/gateway-pay-web";
+import { verifyWebhook } from "@sudoblessed/gateway-pay-server";
 import { installSimulatedApplePay, type SimulatorOptions } from "../src/simulator";
 import { BASE_URL, SHOP_ORIGIN, setup } from "./helpers";
 

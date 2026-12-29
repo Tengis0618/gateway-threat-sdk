@@ -8,7 +8,7 @@ Report them privately through GitHub: open the repository's **Security** tab and
 
 Please include:
 
-- which package and version is affected (`@gateway/pay-*`, `GatewayPaySDK`, the mock gateway or the CI setup);
+- which package and version is affected (`@sudoblessed/gateway-pay-*`, `GatewayPaySDK`, the mock gateway or the CI setup);
 - what an attacker could do, and under which conditions;
 - steps or code to reproduce it, ideally against the mock gateway;
 - any fix you suggest.
@@ -27,7 +27,7 @@ Only the latest 0.1.x release receives fixes.
 
 ## Scope
 
-In scope: the published packages (`@gateway/pay-core`, `@gateway/pay-web`, `@gateway/pay-react-native`, `@gateway/pay-server`, `GatewayPaySDK`), the contract they implement, and this repository's CI and release process.
+In scope: the published packages (`@sudoblessed/gateway-pay-core`, `@sudoblessed/gateway-pay-web`, `@sudoblessed/gateway-pay-react-native`, `@sudoblessed/gateway-pay-server`, `GatewayPaySDK`), the contract they implement, and this repository's CI and release process.
 
 Out of scope:
 

@@ -1,6 +1,6 @@
 /// <reference types="applepayjs" />
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { ErrorCode, GatewayError } from "@gateway/pay-core";
+import { ErrorCode, GatewayError } from "@sudoblessed/gateway-pay-core";
 
 // Hoist the canMakePayments mock so both the mock factory and the tests
 // reference the same vi.fn() instance.

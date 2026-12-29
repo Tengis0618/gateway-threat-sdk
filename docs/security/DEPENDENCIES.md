@@ -4,14 +4,14 @@ How dependency advisories are triaged, what is gated, and the exceptions we acce
 
 ## What ships
 
-Only four packages are published, and between them they have one third-party runtime dependency:
+Only four packages are published, and between them they have one third-party runtime dependency, `zod`, plus one package of type declarations:
 
 | Package | Runtime dependencies |
 |---|---|
-| `@gateway/pay-core` | `zod` |
-| `@gateway/pay-web` | `@gateway/pay-core` |
-| `@gateway/pay-react-native` | `@gateway/pay-core`; `react` and `react-native` are peer dependencies the app provides |
-| `@gateway/pay-server` | `@gateway/pay-core` |
+| `@sudoblessed/gateway-pay-core` | `zod` |
+| `@sudoblessed/gateway-pay-web` | `@sudoblessed/gateway-pay-core`; `@types/applepayjs` (type declarations only, no code) |
+| `@sudoblessed/gateway-pay-react-native` | `@sudoblessed/gateway-pay-core`; `react` and `react-native` are peer dependencies the app provides |
+| `@sudoblessed/gateway-pay-server` | `@sudoblessed/gateway-pay-core` |
 | `GatewayPaySDK` (Swift) | none |
 
 Everything else (the example apps, the mock gateway, the merchant demo, test runners, bundlers, linters) is development tooling. It runs on developer machines and in CI, never in a merchant's page or app.

@@ -4,7 +4,7 @@ How to install the Gateway Pay SDK packages and use them to accept Apple Pay thr
 
 This guide is for developers using the packages. To build or change the SDK itself, see [Developer-Doc.md](Developer-Doc.md); for the security design, see [docs/security/](docs/security/).
 
-> **Status: v0.1.0, a reference implementation.** It has not been certified for production payments. Version 0.1 is published as a GitHub release, not to the npm registry or CocoaPods trunk; the installation steps below install from that release.
+> **Status: v0.1.1, a reference implementation.** It has not been certified for production payments. The JavaScript packages are on the npm registry; the Swift SDK installs from this repository with Swift Package Manager or CocoaPods.
 
 ## Contents
 
@@ -12,10 +12,10 @@ This guide is for developers using the packages. To build or change the SDK itse
 2. [Installation](#2-installation)
 3. [Quick start](#3-quick-start)
 4. [Before you go further](#4-before-you-go-further)
-5. [Server guide — `@gateway/pay-server`](#5-server-guide--gatewaypay-server)
-6. [Web guide — `@gateway/pay-web`](#6-web-guide--gatewaypay-web)
+5. [Server guide — `@sudoblessed/gateway-pay-server`](#5-server-guide--sudoblessedgateway-pay-server)
+6. [Web guide — `@sudoblessed/gateway-pay-web`](#6-web-guide--sudoblessedgateway-pay-web)
 7. [iOS guide — `GatewayPaySDK`](#7-ios-guide--gatewaypaysdk)
-8. [React Native guide — `@gateway/pay-react-native`](#8-react-native-guide--gatewaypay-react-native)
+8. [React Native guide — `@sudoblessed/gateway-pay-react-native`](#8-react-native-guide--sudoblessedgateway-pay-react-native)
 9. [Reference](#9-reference)
 10. [Testing](#10-testing)
 11. [Go-live checklist](#11-go-live-checklist)
@@ -45,12 +45,12 @@ Your app never handles card data. The SDK's result is for showing the customer w
 
 | You are building | Install |
 |---|---|
-| Your server (Node.js) | `@gateway/pay-server` (always: every integration needs a server that creates intents) |
-| A web checkout | `@gateway/pay-web` and `@gateway/pay-core` |
+| Your server (Node.js) | `@sudoblessed/gateway-pay-server` (always: every integration needs a server that creates intents) |
+| A web checkout | `@sudoblessed/gateway-pay-web` and `@sudoblessed/gateway-pay-core` |
 | A native iOS app | `GatewayPaySDK` (Swift Package Manager or CocoaPods) |
-| A React Native app | `@gateway/pay-react-native` and `@gateway/pay-core`, plus the `GatewayPaySDK` pod |
+| A React Native app | `@sudoblessed/gateway-pay-react-native` and `@sudoblessed/gateway-pay-core`, plus the `GatewayPaySDK` pod |
 
-`@gateway/pay-core` holds the shared types (`PaymentResponse`, `GatewayError`, `ErrorCode`) and is a dependency of the other JavaScript packages.
+`@sudoblessed/gateway-pay-core` holds the shared types (`PaymentResponse`, `GatewayError`, `ErrorCode`) and is a dependency of the other JavaScript packages.
 
 ---
 
@@ -60,49 +60,49 @@ Your app never handles card data. The SDK's result is for showing the customer w
 
 | Package | Requires |
 |---|---|
-| `@gateway/pay-server` | Node.js 22.12 or newer |
-| `@gateway/pay-web` | A bundler or ES modules; Safari, or another browser with Apple Pay JS, on an HTTPS page |
+| `@sudoblessed/gateway-pay-server` | Node.js 22.12 or newer |
+| `@sudoblessed/gateway-pay-web` | A bundler or ES modules; Safari, or another browser with Apple Pay JS, on an HTTPS page |
 | `GatewayPaySDK` | iOS 15+, Xcode 16+, Swift 5.9+, a paid Apple Developer Program membership |
-| `@gateway/pay-react-native` | React Native 0.75+, iOS 15+ (Android falls back to a web checkout) |
+| `@sudoblessed/gateway-pay-react-native` | React Native 0.75+, iOS 15+ (Android falls back to a web checkout) |
 
 ### 2.2 npm packages
-
-Each release attaches the JavaScript packages as tarballs. Install them by URL. **Always include `@gateway/pay-core`** in the same command: the other packages depend on it, and it isn't on the npm registry.
-
-```bash
-REL=https://github.com/Tengis0618/gateway-threat-sdk/releases/download/v0.1.0
-```
 
 Server:
 
 ```bash
-npm install $REL/gateway-pay-core-0.1.0.tgz $REL/gateway-pay-server-0.1.0.tgz
+npm install @sudoblessed/gateway-pay-server
 ```
 
 Web:
 
 ```bash
-npm install $REL/gateway-pay-core-0.1.0.tgz $REL/gateway-pay-web-0.1.0.tgz
+npm install @sudoblessed/gateway-pay-web
 ```
 
-React Native:
+React Native (then follow §2.5 for the native SDK):
 
 ```bash
-npm install $REL/gateway-pay-core-0.1.0.tgz $REL/gateway-pay-react-native-0.1.0.tgz
+npm install @sudoblessed/gateway-pay-react-native
 ```
 
-npm records the URLs in your `package.json`, so `npm ci` reinstalls exactly that release. `pnpm add` and `yarn add` accept the same URLs. Imports use the package names as usual:
+Each one installs `@sudoblessed/gateway-pay-core` for you. If your code imports from it directly, as the examples here do for the `PaymentResponse` type, add it as well:
+
+```bash
+npm install @sudoblessed/gateway-pay-core
+```
 
 ```ts
-import { GatewayPay } from "@gateway/pay-web";
-import type { PaymentResponse } from "@gateway/pay-core";
+import { GatewayPay } from "@sudoblessed/gateway-pay-web";
+import type { PaymentResponse } from "@sudoblessed/gateway-pay-core";
 ```
 
-Each package ships ES modules, CommonJS and TypeScript declarations.
+`pnpm add` and `yarn add` work the same way. Keep all the packages on the same version. Each ships ES modules, CommonJS and TypeScript declarations.
+
+**Upgrading from 0.1.0?** That release used the names `@gateway/pay-*` and was installed from tarball URLs. Uninstall those packages, install the ones above, and replace `@gateway/pay-` with `@sudoblessed/gateway-pay-` in your imports. The API is unchanged.
 
 ### 2.3 Swift Package Manager
 
-In Xcode: **File → Add Package Dependencies…**, enter the repository URL, choose **Exact Version** `0.1.0`, and add the **GatewayPaySDK** library to your app target.
+In Xcode: **File → Add Package Dependencies…**, enter the repository URL, choose **Exact Version** `0.1.1`, and add the **GatewayPaySDK** library to your app target.
 
 ```
 https://github.com/Tengis0618/gateway-threat-sdk
@@ -112,7 +112,7 @@ In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Tengis0618/gateway-threat-sdk", exact: "0.1.0"),
+    .package(url: "https://github.com/Tengis0618/gateway-threat-sdk", exact: "0.1.1"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [
@@ -126,7 +126,7 @@ targets: [
 Add the pod from the release tag in your `Podfile`, then run `pod install`:
 
 ```ruby
-pod 'GatewayPaySDK', :git => 'https://github.com/Tengis0618/gateway-threat-sdk.git', :tag => 'v0.1.0'
+pod 'GatewayPaySDK', :git => 'https://github.com/Tengis0618/gateway-threat-sdk.git', :tag => 'v0.1.1'
 ```
 
 Use Swift Package Manager or CocoaPods for the SDK, not both.
@@ -136,14 +136,14 @@ Use Swift Package Manager or CocoaPods for the SDK, not both.
 1. Install the npm packages (§2.2).
 2. The iOS bridge is autolinked. It depends on the `GatewayPaySDK` pod, which isn't on CocoaPods trunk yet, so add it to your app target in `ios/Podfile`:
    ```ruby
-   pod 'GatewayPaySDK', :git => 'https://github.com/Tengis0618/gateway-threat-sdk.git', :tag => 'v0.1.0'
+   pod 'GatewayPaySDK', :git => 'https://github.com/Tengis0618/gateway-threat-sdk.git', :tag => 'v0.1.1'
    ```
 3. Install the pods:
    ```bash
    cd ios && pod install
    ```
 
-The bridge requires the `GatewayPaySDK` version that matches `@gateway/pay-react-native`, so keep both on the same release.
+The bridge requires the `GatewayPaySDK` version that matches `@sudoblessed/gateway-pay-react-native`, so keep both on the same release.
 
 ---
 
@@ -154,7 +154,7 @@ The shortest path to a payment on the web. You need a gateway base URL, a secret
 **1. Your server creates an intent** and returns its `clientSecret` to the page:
 
 ```ts
-import { GatewayServerClient } from "@gateway/pay-server";
+import { GatewayServerClient } from "@sudoblessed/gateway-pay-server";
 
 const gateway = new GatewayServerClient({
     baseUrl: process.env.GATEWAY_URL!,        // e.g. https://gateway.example.com/sdk/applepay
@@ -175,7 +175,7 @@ app.post("/checkout", async (req, res) => {
 **2. Your page prepares the payment, then authorizes it from the click:**
 
 ```ts
-import { GatewayPay, loadApplePaySDK, createApplePayButton } from "@gateway/pay-web";
+import { GatewayPay, loadApplePaySDK, createApplePayButton } from "@sudoblessed/gateway-pay-web";
 
 const pay = new GatewayPay({ environment: "sandbox", baseUrl: "https://gateway.example.com/sdk/applepay" });
 await loadApplePaySDK();
@@ -195,8 +195,8 @@ if (button) document.querySelector("#pay")!.appendChild(button);
 **3. Your server fulfils the order from the webhook:**
 
 ```ts
-import { verifyWebhook } from "@gateway/pay-server";
-import type { PaymentResponse } from "@gateway/pay-core";
+import { verifyWebhook } from "@sudoblessed/gateway-pay-server";
+import type { PaymentResponse } from "@sudoblessed/gateway-pay-core";
 
 app.post("/webhooks/gateway", express.raw({ type: "application/json" }), async (req, res) => {
     const event = verifyWebhook<PaymentResponse>(
@@ -232,14 +232,14 @@ Never put the secret key or webhook secret in a browser, an app, or source contr
 
 ---
 
-## 5. Server guide — `@gateway/pay-server`
+## 5. Server guide — `@sudoblessed/gateway-pay-server`
 
 ### 5.1 Create a payment intent
 
 Build the total from **your own prices**. Ignore any amount the browser sends.
 
 ```ts
-import { GatewayServerClient } from "@gateway/pay-server";
+import { GatewayServerClient } from "@sudoblessed/gateway-pay-server";
 
 const gateway = new GatewayServerClient({
     baseUrl: process.env.GATEWAY_URL!,
@@ -276,8 +276,8 @@ app.post("/checkout", async (req, res) => {
 Read the **raw** request body and verify it before parsing. Re-serialised JSON won't match the signature.
 
 ```ts
-import { verifyWebhook, WebhookVerificationError } from "@gateway/pay-server";
-import type { PaymentResponse } from "@gateway/pay-core";
+import { verifyWebhook, WebhookVerificationError } from "@sudoblessed/gateway-pay-server";
+import type { PaymentResponse } from "@sudoblessed/gateway-pay-core";
 
 app.post("/webhooks/gateway", express.raw({ type: "application/json" }), async (req, res) => {
     try {
@@ -305,7 +305,7 @@ To check a payment directly, call `gateway.retrievePayment(paymentId)` or `gatew
 
 ---
 
-## 6. Web guide — `@gateway/pay-web`
+## 6. Web guide — `@sudoblessed/gateway-pay-web`
 
 ### 6.1 Requirements
 
@@ -349,8 +349,8 @@ Payment happens in two steps, because Safari only opens the Apple Pay sheet dire
 2. **In the click handler**, call `authorize()` straight away, with no `await` before it.
 
 ```ts
-import { GatewayPay, loadApplePaySDK, createApplePayButton } from "@gateway/pay-web";
-import type { PaymentResponse } from "@gateway/pay-core";
+import { GatewayPay, loadApplePaySDK, createApplePayButton } from "@sudoblessed/gateway-pay-web";
+import type { PaymentResponse } from "@sudoblessed/gateway-pay-core";
 
 const pay = new GatewayPay({
     environment: "sandbox",                          // "production" when live
@@ -471,7 +471,7 @@ The iOS simulator returns an empty payment token. The SDK refuses to send it and
 
 ---
 
-## 8. React Native guide — `@gateway/pay-react-native`
+## 8. React Native guide — `@sudoblessed/gateway-pay-react-native`
 
 ### 8.1 Requirements
 
@@ -482,7 +482,7 @@ The iOS simulator returns an empty payment token. The SDK refuses to send it and
 ### 8.2 Integrate
 
 ```tsx
-import { GatewayPay, ErrorCode } from "@gateway/pay-react-native";
+import { GatewayPay, ErrorCode } from "@sudoblessed/gateway-pay-react-native";
 
 const pay = new GatewayPay({
     environment: "sandbox",                                // "production" when live
@@ -506,7 +506,7 @@ async function onPayPress() {
 
 `GatewayPay` options: `environment`, `baseUrl` and `webCheckoutUrl` (required), and `headerPrefix`. `authorize()` takes the same options as the web SDK's `preparePayment()` (§6.4).
 
-Validation errors and the Android fallback throw a JS `GatewayError`; errors from the iOS native module are React Native `Error`s with the same `code` string, so check `code` rather than `instanceof`. The package re-exports everything from `@gateway/pay-core`. Create `GatewayPay` once, for example with `useMemo`.
+Validation errors and the Android fallback throw a JS `GatewayError`; errors from the iOS native module are React Native `Error`s with the same `code` string, so check `code` rather than `instanceof`. The package re-exports everything from `@sudoblessed/gateway-pay-core`. Create `GatewayPay` once, for example with `useMemo`.
 
 ---
 
@@ -575,7 +575,7 @@ The SDKs work with any gateway that implements the endpoints in §1 and the cont
 ## 12. Limitations and support
 
 - **Reference implementation.** v0.1 has been tested against the repository's mock gateway with a simulated Apple Pay sheet. It has not yet made a payment with a real Apple Pay sheet or gateway, and it isn't certified with a payment processor. Make a sandbox payment first (§10). Review it, and your gateway, against [docs/security/](docs/security/) before taking real payments.
-- **Distribution.** Install from the GitHub release (§2). The npm registry and CocoaPods trunk aren't used yet.
+- **Distribution.** The JavaScript packages are on npm. The Swift SDK installs from the repository's release tags (§2); it isn't on CocoaPods trunk.
 - **Android** has no native payment flow; React Native falls back to your web checkout.
 - **Versions.** Only the latest 0.1.x release is supported. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 - **Security issues:** report them privately as described in [SECURITY.md](SECURITY.md), not in public issues.

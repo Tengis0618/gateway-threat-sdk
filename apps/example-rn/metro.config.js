@@ -7,7 +7,7 @@ const workspaceRoot = path.resolve(projectRoot, "../..");
 
 /**
  * Metro needs to see the monorepo root so that workspace symlinks
- * for @gateway/pay-react-native and @gateway/pay-core resolve.
+ * for @sudoblessed/gateway-pay-react-native and @sudoblessed/gateway-pay-core resolve.
  */
 const config = {
     projectRoot,

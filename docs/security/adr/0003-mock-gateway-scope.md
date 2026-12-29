@@ -13,7 +13,7 @@ Add `apps/mock-gateway`, a small Node service used for tests and demos.
 It will:
 - Implement the intent, session, payment, status and webhook flows
 - Enforce the controls marked in [GATEWAY-REQUIREMENTS.md](../GATEWAY-REQUIREMENTS.md)
-- Reuse the zod schemas from `@gateway/pay-core`
+- Reuse the zod schemas from `@sudoblessed/gateway-pay-core`
 
 It will never:
 - Accept or decrypt real Apple Pay tokens. It uses a clearly fake token format.

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import { GatewayServerClient, verifyWebhook, WebhookVerificationError } from "@gateway/pay-server";
-import type { PaymentResponse } from "@gateway/pay-core";
+import { GatewayServerClient, verifyWebhook, WebhookVerificationError } from "@sudoblessed/gateway-pay-server";
+import type { PaymentResponse } from "@sudoblessed/gateway-pay-core";
 
 export interface MerchantAppOptions {
     gatewayUrl: string;

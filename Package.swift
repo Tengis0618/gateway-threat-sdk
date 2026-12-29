@@ -1,5 +1,5 @@
 // swift-tools-version:6.0
-// Lets apps add the SDK by repository URL: .package(url: "https://github.com/Tengis0618/gateway-threat-sdk", from: "0.1.0").
+// Lets apps add the SDK by repository URL: .package(url: "https://github.com/Tengis0618/gateway-threat-sdk", from: "0.1.1").
 // The SDK lives in packages/pay-ios, which has its own Package.swift with the tests; keep the two in step.
 import PackageDescription
 

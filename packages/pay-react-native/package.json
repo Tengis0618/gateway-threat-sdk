@@ -1,6 +1,18 @@
 {
-    "name": "@gateway/pay-react-native",
-    "version": "0.1.0",
+    "name": "@sudoblessed/gateway-pay-react-native",
+    "version": "0.1.1",
+    "description": "Accept Apple Pay in React Native apps through a payment gateway, with a web checkout fallback on Android",
+    "keywords": ["apple-pay", "payments", "payment-gateway", "react-native", "ios"],
+    "homepage": "https://github.com/Tengis0618/gateway-threat-sdk#readme",
+    "bugs": "https://github.com/Tengis0618/gateway-threat-sdk/issues",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Tengis0618/gateway-threat-sdk.git",
+        "directory": "packages/pay-react-native"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
     "license": "Apache-2.0",
     "source": "./src/index.ts",
     "main": "./lib/commonjs/index.js",
@@ -23,7 +35,7 @@
         "react-native": "*"
     },
     "dependencies": {
-        "@gateway/pay-core": "workspace:*"
+        "@sudoblessed/gateway-pay-core": "workspace:*"
     },
     "devDependencies": {
         "@gateway/eslint-config": "workspace:*",

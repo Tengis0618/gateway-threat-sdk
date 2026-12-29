@@ -48,7 +48,7 @@ importers:
 
   apps/example-rn:
     dependencies:
-      '@gateway/pay-react-native':
+      '@sudoblessed/gateway-pay-react-native':
         specifier: workspace:*
         version: link:../../packages/pay-react-native
       react:
@@ -88,10 +88,10 @@ importers:
 
   apps/example-web:
     dependencies:
-      '@gateway/pay-core':
+      '@sudoblessed/gateway-pay-core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@gateway/pay-web':
+      '@sudoblessed/gateway-pay-web':
         specifier: workspace:*
         version: link:../../packages/pay-web
     devDependencies:
@@ -107,15 +107,15 @@ importers:
 
   apps/merchant-demo:
     dependencies:
-      '@gateway/pay-core':
-        specifier: workspace:^
-        version: link:../../packages/core
-      '@gateway/pay-server':
-        specifier: workspace:^
-        version: link:../../packages/pay-server
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@sudoblessed/gateway-pay-core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@sudoblessed/gateway-pay-server':
+        specifier: workspace:^
+        version: link:../../packages/pay-server
       hono:
         specifier: 4.13.23
         version: 4.13.23
@@ -144,15 +144,15 @@ importers:
 
   apps/mock-gateway:
     dependencies:
-      '@gateway/pay-core':
-        specifier: workspace:^
-        version: link:../../packages/core
-      '@gateway/pay-server':
-        specifier: workspace:^
-        version: link:../../packages/pay-server
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.23)
+      '@sudoblessed/gateway-pay-core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@sudoblessed/gateway-pay-server':
+        specifier: workspace:^
+        version: link:../../packages/pay-server
       hono:
         specifier: 4.13.23
         version: 4.13.23
@@ -160,7 +160,7 @@ importers:
       '@gateway/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
-      '@gateway/pay-web':
+      '@sudoblessed/gateway-pay-web':
         specifier: workspace:^
         version: link:../../packages/pay-web
       '@types/applepayjs':
@@ -215,7 +215,7 @@ importers:
 
   packages/pay-react-native:
     dependencies:
-      '@gateway/pay-core':
+      '@sudoblessed/gateway-pay-core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -252,7 +252,7 @@ importers:
 
   packages/pay-server:
     dependencies:
-      '@gateway/pay-core':
+      '@sudoblessed/gateway-pay-core':
         specifier: workspace:^
         version: link:../core
     devDependencies:
@@ -277,7 +277,7 @@ importers:
 
   packages/pay-web:
     dependencies:
-      '@gateway/pay-core':
+      '@sudoblessed/gateway-pay-core':
         specifier: workspace:^
         version: link:../core
       '@types/applepayjs':

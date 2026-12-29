@@ -15,7 +15,7 @@ import {
     type MerchantSession,
     type PaymentIntentSummary,
     type PaymentResponse,
-} from "@gateway/pay-core";
+} from "@sudoblessed/gateway-pay-core";
 
 import { canMakeApplePayments } from "./applepay/canMakePayments";
 import { buildApplePayRequest } from "./applepay/request";

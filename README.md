@@ -8,11 +8,11 @@ Client SDKs for accepting **Apple Pay** through a payment gateway, on the **web*
 
 | Package | Platform | What it does |
 |---|---|---|
-| [`@gateway/pay-server`](packages/pay-server) | Node.js 22.12+ | Creates payment intents, looks up payments, verifies signed webhooks |
-| [`@gateway/pay-web`](packages/pay-web) | Browsers with Apple Pay JS | Prepares a payment and shows the Apple Pay sheet |
+| [`@sudoblessed/gateway-pay-server`](packages/pay-server) | Node.js 22.12+ | Creates payment intents, looks up payments, verifies signed webhooks |
+| [`@sudoblessed/gateway-pay-web`](packages/pay-web) | Browsers with Apple Pay JS | Prepares a payment and shows the Apple Pay sheet |
 | [`GatewayPaySDK`](packages/pay-ios) | iOS 15+ (Swift) | Native Apple Pay with PassKit; Swift Package Manager or CocoaPods |
-| [`@gateway/pay-react-native`](packages/pay-react-native) | React Native 0.75+ | Wraps `GatewayPaySDK` on iOS; web checkout fallback on Android |
-| [`@gateway/pay-core`](packages/core) | JavaScript | Shared types, errors, validation and HTTP client used by the packages above |
+| [`@sudoblessed/gateway-pay-react-native`](packages/pay-react-native) | React Native 0.75+ | Wraps `GatewayPaySDK` on iOS; web checkout fallback on Android |
+| [`@sudoblessed/gateway-pay-core`](packages/core) | JavaScript | Shared types, errors, validation and HTTP client used by the packages above |
 
 ## How it works
 
@@ -20,7 +20,7 @@ The browser or app never holds an API key and never decides the amount.
 
 ```mermaid
 sequenceDiagram
-    participant S as Your server<br/>(@gateway/pay-server)
+    participant S as Your server<br/>(@sudoblessed/gateway-pay-server)
     participant C as Page or app<br/>(pay-web, GatewayPaySDK, pay-react-native)
     participant G as Gateway
     participant A as Apple
@@ -80,7 +80,19 @@ Open https://localhost:5173 and press the button. The page shows the SDK's resul
 
 ## Using the packages
 
-Install from the [GitHub release](https://github.com/Tengis0618/gateway-threat-sdk/releases); version 0.1 isn't on the npm registry or CocoaPods trunk. The [User Guide](Merchant-Doc.md) covers installation, a quick start and each platform in full. In short:
+```bash
+npm install @sudoblessed/gateway-pay-server   # your server
+```
+
+```bash
+npm install @sudoblessed/gateway-pay-web      # a web checkout
+```
+
+```bash
+npm install @sudoblessed/gateway-pay-react-native
+```
+
+For native iOS, add `https://github.com/Tengis0618/gateway-threat-sdk` in Xcode with Swift Package Manager. The [User Guide](Merchant-Doc.md) covers installation, a quick start and each platform in full. In short:
 
 **Server**: create an intent with your own price, and return its `clientSecret`.
 
@@ -115,7 +127,7 @@ const pay = new GatewayPay({ environment: "sandbox", baseUrl: "https://gateway.e
 const response = await pay.authorize({ clientSecret });
 ```
 
-**Fulfil orders from the signed webhook** (`verifyWebhook` in `@gateway/pay-server`), never from the result the page or app shows.
+**Fulfil orders from the signed webhook** (`verifyWebhook` in `@sudoblessed/gateway-pay-server`), never from the result the page or app shows.
 
 ## Documentation
 

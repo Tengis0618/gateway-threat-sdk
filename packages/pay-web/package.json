@@ -1,7 +1,18 @@
 {
-  "name": "@gateway/pay-web",
-  "version": "0.1.0",
-  "description": "",
+  "name": "@sudoblessed/gateway-pay-web",
+  "version": "0.1.1",
+  "description": "Accept Apple Pay on the web through a payment gateway, without putting an API key or amount in the browser",
+  "keywords": ["apple-pay", "applepay", "payments", "payment-gateway", "checkout", "safari"],
+  "homepage": "https://github.com/Tengis0618/gateway-threat-sdk#readme",
+  "bugs": "https://github.com/Tengis0618/gateway-threat-sdk/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tengis0618/gateway-threat-sdk.git",
+    "directory": "packages/pay-web"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -22,13 +33,11 @@
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit"
   },
-  "keywords": [],
-  "author": "",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
   "dependencies": {
-    "@gateway/pay-core": "workspace:^",
+    "@sudoblessed/gateway-pay-core": "workspace:^",
     "@types/applepayjs": "^14.0.9"
   },
   "devDependencies": {

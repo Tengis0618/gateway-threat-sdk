@@ -6,7 +6,7 @@ import {
     type PaymentIntent,
     type PaymentIntentRequest,
     type PaymentResponse,
-} from "@gateway/pay-core";
+} from "@sudoblessed/gateway-pay-core";
 
 export interface GatewayServerClientOptions {
     baseUrl: string;

@@ -1,4 +1,4 @@
-import { type AuthorizeOptions, type MerchantSession, type ContactField, GatewayError, ErrorCode, formatMinorUnits } from "@gateway/pay-core";
+import { type AuthorizeOptions, type MerchantSession, type ContactField, GatewayError, ErrorCode, formatMinorUnits } from "@sudoblessed/gateway-pay-core";
 
 const CONTACT_FIELD_MAP: Record<ContactField, ApplePayJS.ApplePayContactField> = {
     postalAddress: "postalAddress",

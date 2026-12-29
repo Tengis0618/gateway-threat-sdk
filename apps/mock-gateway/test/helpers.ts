@@ -1,4 +1,4 @@
-import { GatewayServerClient } from "@gateway/pay-server";
+import { GatewayServerClient } from "@sudoblessed/gateway-pay-server";
 import { createMockGateway, createTestMerchant, type MockGatewayOptions } from "../src/index";
 import { createMockToken, inProcessFetch } from "../src/testing";
 
