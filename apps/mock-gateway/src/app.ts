@@ -14,8 +14,8 @@ import {
     type PaymentResponse,
     type PaymentStatus,
     type WebhookEvent,
-} from "@gateway/pay-core";
-import { signWebhookPayload } from "@gateway/pay-server";
+} from "@sudoblessed/gateway-pay-core";
+import { signWebhookPayload } from "@sudoblessed/gateway-pay-server";
 import { newId, randomToken, type MockMerchant } from "./config";
 import { readMockToken, type MockOutcome } from "./tokens";
 

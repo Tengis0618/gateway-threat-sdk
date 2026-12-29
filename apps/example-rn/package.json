@@ -8,7 +8,7 @@
         "typecheck": "node scripts/generate-env.js && tsc --noEmit"
     },
     "dependencies": {
-        "@gateway/pay-react-native": "workspace:*",
+        "@sudoblessed/gateway-pay-react-native": "workspace:*",
         "react": "18.3.1",
         "react-native": "0.75.5"
     },

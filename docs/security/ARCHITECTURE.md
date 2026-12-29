@@ -2,7 +2,7 @@
 
 This document describes how Gateway Pay SDK handles payment authorization today, the architecture it is moving to, and where trust changes hands. Threats and mitigations are in [THREAT-MODEL.md](THREAT-MODEL.md). Controls a real gateway must provide are in [GATEWAY-REQUIREMENTS.md](GATEWAY-REQUIREMENTS.md).
 
-**Status:** the [target architecture](#target-architecture) is implemented in the SDKs, `@gateway/pay-server` and the mock gateway (Phase 2). The [current architecture](#current-architecture-before-phase-2) section describes the earlier design, kept for the threat model's history. A real gateway must still meet [GATEWAY-REQUIREMENTS.md](GATEWAY-REQUIREMENTS.md).
+**Status:** the [target architecture](#target-architecture) is implemented in the SDKs, `@sudoblessed/gateway-pay-server` and the mock gateway (Phase 2). The [current architecture](#current-architecture-before-phase-2) section describes the earlier design, kept for the threat model's history. A real gateway must still meet [GATEWAY-REQUIREMENTS.md](GATEWAY-REQUIREMENTS.md).
 
 ## Scope
 

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { WebhookEvent } from "@gateway/pay-core";
+import type { WebhookEvent } from "@sudoblessed/gateway-pay-core";
 
 /** Name of the header that carries the webhook signature, before the prefix is applied. */
 export const WEBHOOK_SIGNATURE_HEADER = "Signature";

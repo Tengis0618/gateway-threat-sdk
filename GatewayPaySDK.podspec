@@ -2,7 +2,7 @@
 # The same sources are the Swift package in packages/pay-ios and in the root Package.swift.
 Pod::Spec.new do |s|
     s.name = 'GatewayPaySDK'
-    s.version = '0.1.0'
+    s.version = '0.1.1'
     s.summary = "Apple Pay SDK Gateway"
     s.homepage = "https://github.com/Tengis0618/gateway-threat-sdk"
     s.license = { :type => "Apache-2.0"}

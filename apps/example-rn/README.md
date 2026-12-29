@@ -1,6 +1,6 @@
 # example-rn
 
-A React Native 0.75 demo of `@gateway/pay-react-native`. It asks a merchant server for a payment intent, passes the returned `clientSecret` to `authorize()`, and shows the result. The merchant server sets the price and confirms the order from the gateway's webhook; the app never does.
+A React Native 0.75 demo of `@sudoblessed/gateway-pay-react-native`. It asks a merchant server for a payment intent, passes the returned `clientSecret` to `authorize()`, and shows the result. The merchant server sets the price and confirms the order from the gateway's webhook; the app never does.
 
 On iOS the wrapper hands the payment to the native `GatewayPaySDK`, so all gateway requests go through Swift. On Android it only opens `GATEWAY_WEB_CHECKOUT_URL` in the browser and then fails with `APPLE_PAY_UNAVAILABLE`; there is no native Android payment flow.
 
@@ -48,6 +48,6 @@ To try it locally, run the mock gateway and the merchant demo as described in [D
 
 ## Dependencies
 
-React Native 0.75's development tooling has known advisories. None of it ships in `@gateway/pay-react-native`; the accepted exceptions and the plan to upgrade are in [docs/security/DEPENDENCIES.md](../../docs/security/DEPENDENCIES.md). Don't expose the Metro dev server to an untrusted network.
+React Native 0.75's development tooling has known advisories. None of it ships in `@sudoblessed/gateway-pay-react-native`; the accepted exceptions and the plan to upgrade are in [docs/security/DEPENDENCIES.md](../../docs/security/DEPENDENCIES.md). Don't expose the Metro dev server to an untrusted network.
 
 More detail is in [Developer-Doc.md](../../Developer-Doc.md) section 11.

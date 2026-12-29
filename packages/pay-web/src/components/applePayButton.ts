@@ -1,4 +1,4 @@
-import type { PaymentResponse } from "@gateway/pay-core";
+import type { PaymentResponse } from "@sudoblessed/gateway-pay-core";
 import type { GatewayPay, PreparedPayment } from "../GatewayPay";
 import { getApplePayCapabilities, shouldShowApplePayButton } from "../applepay/canMakePayments";
 

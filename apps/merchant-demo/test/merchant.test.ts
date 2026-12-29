@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMockGateway, createTestMerchant, createMockToken } from "@gateway/mock-gateway";
 import { inProcessFetch } from "@gateway/mock-gateway/testing";
-import { signWebhookPayload } from "@gateway/pay-server";
+import { signWebhookPayload } from "@sudoblessed/gateway-pay-server";
 import { createMerchantApp } from "../src/app";
 
 const ORIGIN = "https://shop.example";

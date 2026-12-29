@@ -1,7 +1,18 @@
 {
-  "name": "@gateway/pay-server",
-  "version": "0.1.0",
-  "description": "Server-side helpers for merchants: create payment intents and verify webhooks",
+  "name": "@sudoblessed/gateway-pay-server",
+  "version": "0.1.1",
+  "description": "Node.js helpers for merchant servers: create payment intents, look up payments and verify signed webhooks",
+  "keywords": ["apple-pay", "payments", "payment-gateway", "payment-intent", "webhook", "nodejs"],
+  "homepage": "https://github.com/Tengis0618/gateway-threat-sdk#readme",
+  "bugs": "https://github.com/Tengis0618/gateway-threat-sdk/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tengis0618/gateway-threat-sdk.git",
+    "directory": "packages/pay-server"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -27,7 +38,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@gateway/pay-core": "workspace:^"
+    "@sudoblessed/gateway-pay-core": "workspace:^"
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",

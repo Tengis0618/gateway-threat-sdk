@@ -8,9 +8,9 @@ How to set up, build, test and run every package and example app in this reposit
 2. [Prerequisites](#2-prerequisites)
 3. [First-time setup](#3-first-time-setup)
 4. [Workspace-wide commands](#4-workspace-wide-commands)
-5. [packages/core — `@gateway/pay-core`](#5-packagescore--gatewaypay-core)
-6. [packages/pay-web — `@gateway/pay-web`](#6-packagespay-web--gatewaypay-web)
-7. [packages/pay-react-native — `@gateway/pay-react-native`](#7-packagespay-react-native--gatewaypay-react-native)
+5. [packages/core — `@sudoblessed/gateway-pay-core`](#5-packagescore--sudoblessedgateway-pay-core)
+6. [packages/pay-web — `@sudoblessed/gateway-pay-web`](#6-packagespay-web--sudoblessedgateway-pay-web)
+7. [packages/pay-react-native — `@sudoblessed/gateway-pay-react-native`](#7-packagespay-react-native--sudoblessedgateway-pay-react-native)
 8. [packages/pay-ios — `GatewayPaySDK`](#8-packagespay-ios--gatewaypaysdk)
 9. [apps/example-web](#9-appsexample-web)
 10. [apps/example-ios](#10-appsexample-ios)
@@ -28,12 +28,12 @@ pnpm 9 workspace driven by Turborepo. Workspaces: `apps/*`, `packages/*`, `tooli
 
 | Path | Name | What it is | Build output |
 |---|---|---|---|
-| `packages/core` | `@gateway/pay-core` | Shared types, `GatewayError`, zod schemas for requests and responses, `HttpClient`, currency formatting, redaction, transport checks | `dist/` (tsup, ESM + CJS + d.ts) |
-| `packages/pay-web` | `@gateway/pay-web` | Apple Pay on the web (`ApplePaySession`) | `dist/` (tsup) |
-| `packages/pay-react-native` | `@gateway/pay-react-native` | RN wrapper over the iOS SDK | `lib/` (react-native-builder-bob) |
+| `packages/core` | `@sudoblessed/gateway-pay-core` | Shared types, `GatewayError`, zod schemas for requests and responses, `HttpClient`, currency formatting, redaction, transport checks | `dist/` (tsup, ESM + CJS + d.ts) |
+| `packages/pay-web` | `@sudoblessed/gateway-pay-web` | Apple Pay on the web (`ApplePaySession`) | `dist/` (tsup) |
+| `packages/pay-react-native` | `@sudoblessed/gateway-pay-react-native` | RN wrapper over the iOS SDK | `lib/` (react-native-builder-bob) |
 | `packages/pay-ios` | `GatewayPaySDK` | Native Swift SDK (PassKit) | SwiftPM / CocoaPods |
 | `Package.swift`, `GatewayPaySDK.podspec` (root) | `GatewayPaySDK` | Manifests apps use to install the Swift SDK by repository URL; they point at `packages/pay-ios/Sources` | — |
-| `packages/pay-server` | `@gateway/pay-server` | Merchant server helpers: payment intents, payment lookups, webhook signing and verification (Node) | `dist/` (tsup) |
+| `packages/pay-server` | `@sudoblessed/gateway-pay-server` | Merchant server helpers: payment intents, payment lookups, webhook signing and verification (Node) | `dist/` (tsup) |
 | `apps/mock-gateway` | `@gateway/mock-gateway` | Reference mock gateway (Hono), test helpers and a browser Apple Pay simulator. Never for real payments | `dist/` (tsup) |
 | `apps/merchant-demo` | `@gateway/merchant-demo` | Small merchant server: creates intents, confirms orders from webhooks | `dist/` (tsup) |
 | `apps/example-web` | `example-web` | Vite demo page | `dist/` |
@@ -89,90 +89,90 @@ Run from the repo root.
 | `pnpm check:audit` | After `pnpm install`: fails on a high or critical advisory in a published package's runtime dependencies (exceptions in `docs/security/DEPENDENCIES.md`) |
 | `pnpm turbo run typecheck` | `tsc --noEmit` in every package (no root `typecheck` script) |
 | `pnpm clean` | Removes build outputs and the root `node_modules` |
-| `pnpm --filter <name> <script>` | Runs one package's script, e.g. `pnpm --filter @gateway/pay-web test` |
+| `pnpm --filter <name> <script>` | Runs one package's script, e.g. `pnpm --filter @sudoblessed/gateway-pay-web test` |
 
 TypeScript is strict (`tooling/tsconfig/base.json`) with `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` — pass optional fields with a conditional spread (`...(x !== undefined && { x })`) rather than as `undefined`.
 
 ---
 
-## 5. packages/core — `@gateway/pay-core`
+## 5. packages/core — `@sudoblessed/gateway-pay-core`
 
 Shared contract for the JS SDKs: types (`AuthorizeOptions`, `PaymentIntentRequest`, `MerchantSession`, `PaymentResponse`, `Environment`), `GatewayError` + `ErrorCode`, zod schemas with `validate()` for requests and `validateResponse()` for gateway responses, `formatMinorUnits()` (ISO 4217 exponents), `redactSecrets()`, `assertSecureBaseUrl()` and `isApplePayValidationUrl()`, and `HttpClient` (per-request Bearer credential, one `Idempotency-Key` across retries, SDK identification headers, retry with backoff on network errors and timeouts).
 
 1. Build:
    ```bash
-   pnpm --filter @gateway/pay-core build
+   pnpm --filter @sudoblessed/gateway-pay-core build
    ```
 2. Watch while developing:
    ```bash
-   pnpm --filter @gateway/pay-core dev
+   pnpm --filter @sudoblessed/gateway-pay-core dev
    ```
 3. Run tests (vitest):
    ```bash
-   pnpm --filter @gateway/pay-core test
+   pnpm --filter @sudoblessed/gateway-pay-core test
    ```
 4. Run a single test file / test name:
    ```bash
-   pnpm --filter @gateway/pay-core exec vitest run src/http/__tests__/retry.test.ts -t "<test name>"
+   pnpm --filter @sudoblessed/gateway-pay-core exec vitest run src/http/__tests__/retry.test.ts -t "<test name>"
    ```
 5. Type-check and lint:
    ```bash
-   pnpm --filter @gateway/pay-core typecheck
+   pnpm --filter @sudoblessed/gateway-pay-core typecheck
    ```
    ```bash
-   pnpm --filter @gateway/pay-core lint
+   pnpm --filter @sudoblessed/gateway-pay-core lint
    ```
 
 Notes: tsup builds with `tsconfig.tsup.json` (the regular `tsconfig.json` is composite). `baseUrl` is required and must be HTTPS (plain HTTP only for loopback). Headers are in `src/http/headers.ts`; `headerPrefix` sets the prefix of the two identification headers (default `X-Pay`). `src/__tests__/source-hygiene.test.ts` fails the build if SDK source logs or uses browser storage or cookies, and `src/validation/__tests__/contract.test.ts` runs the shared contract cases.
 
-## 6. packages/pay-web — `@gateway/pay-web`
+## 6. packages/pay-web — `@sudoblessed/gateway-pay-web`
 
-`GatewayPay` class (`preparePayment()`, `authorize()`, `canMakePayments()`), `PreparedPayment`, `getApplePayCapabilities()`, `loadApplePaySDK()` and `createApplePayButton()`. Unlike the RN package it does **not** re-export `@gateway/pay-core`, so types such as `AuthorizeOptions` and `GatewayError` are imported from `@gateway/pay-core`.
+`GatewayPay` class (`preparePayment()`, `authorize()`, `canMakePayments()`), `PreparedPayment`, `getApplePayCapabilities()`, `loadApplePaySDK()` and `createApplePayButton()`. Unlike the RN package it does **not** re-export `@sudoblessed/gateway-pay-core`, so types such as `AuthorizeOptions` and `GatewayError` are imported from `@sudoblessed/gateway-pay-core`.
 
 `preparePayment()` exchanges the clientSecret for a session before the click; `authorize()` must create the `ApplePaySession` before any `await`, because Safari only opens the sheet inside a user gesture. Keep it that way when editing `src/GatewayPay.ts`.
 
 1. Build the package together with its dependencies (the trailing `...` selects `pay-core` too):
    ```bash
-   pnpm --filter @gateway/pay-web... build
+   pnpm --filter @sudoblessed/gateway-pay-web... build
    ```
 2. Watch:
    ```bash
-   pnpm --filter @gateway/pay-web dev
+   pnpm --filter @sudoblessed/gateway-pay-web dev
    ```
 3. Test (vitest + jsdom):
    ```bash
-   pnpm --filter @gateway/pay-web test
+   pnpm --filter @sudoblessed/gateway-pay-web test
    ```
 4. Single test:
    ```bash
-   pnpm --filter @gateway/pay-web exec vitest run src/__tests__/GatewayPay.test.ts -t "<test name>"
+   pnpm --filter @sudoblessed/gateway-pay-web exec vitest run src/__tests__/GatewayPay.test.ts -t "<test name>"
    ```
 5. Type-check:
    ```bash
-   pnpm --filter @gateway/pay-web typecheck
+   pnpm --filter @sudoblessed/gateway-pay-web typecheck
    ```
 
 Key files: `src/GatewayPay.ts` (session → validate-merchant → payments flow, response validation, expiry checks, status lookup after a lost connection), `src/applepay/request.ts` (builds the `ApplePayPaymentRequest` from the intent, maps network names such as `mastercard` → `masterCard`, formats minor units with the currency's exponent).
 
-## 7. packages/pay-react-native — `@gateway/pay-react-native`
+## 7. packages/pay-react-native — `@sudoblessed/gateway-pay-react-native`
 
 JS wrapper (`src/index.ts`) + iOS bridge (`ios/GatewayPayModule.{swift,m}`, podspec `GatewayPayReactNative.podspec`, depends on the `GatewayPaySDK` pod). On Android it only opens `webCheckoutUrl`; a native Android SDK is deferred.
 
 1. Build (`lib/commonjs`, `lib/module`, `lib/typescript`):
    ```bash
-   pnpm --filter @gateway/pay-react-native build
+   pnpm --filter @sudoblessed/gateway-pay-react-native build
    ```
-2. Test (jest, `react-native` preset — `@gateway/pay-core` is mapped to its source, so core does not need to be built):
+2. Test (jest, `react-native` preset — `@sudoblessed/gateway-pay-core` is mapped to its source, so core does not need to be built):
    ```bash
-   pnpm --filter @gateway/pay-react-native test
+   pnpm --filter @sudoblessed/gateway-pay-react-native test
    ```
 3. Single test:
    ```bash
-   pnpm --filter @gateway/pay-react-native exec jest src/__tests__/index.test.ts -t "<test name>"
+   pnpm --filter @sudoblessed/gateway-pay-react-native exec jest src/__tests__/index.test.ts -t "<test name>"
    ```
 4. Type-check:
    ```bash
-   pnpm --filter @gateway/pay-react-native typecheck
+   pnpm --filter @sudoblessed/gateway-pay-react-native typecheck
    ```
 
 `baseUrl` and `headerPrefix` are passed through `configure()` to the Swift SDK.
@@ -286,7 +286,7 @@ Simulator vs device: the simulator presents the sheet with a "Simulated Instrume
 
 ## 11. apps/example-rn
 
-React Native 0.75 demo of `@gateway/pay-react-native`.
+React Native 0.75 demo of `@sudoblessed/gateway-pay-react-native`.
 
 1. Install dependencies (repo root `pnpm install` covers this).
 2. Configure the gateway, from `apps/example-rn`:
@@ -355,10 +355,10 @@ HTTP status mapping, in both SDKs: 401 → `UNAUTHORIZED`, 402 → `DECLINED`, 4
 
 ## 14. packages/pay-server, apps/mock-gateway and apps/merchant-demo
 
-**`@gateway/pay-server`** (Node 22.12+): `GatewayServerClient` (`createPaymentIntent`, `retrievePaymentIntent`, `retrievePayment`) and `signWebhookPayload` / `verifyWebhook` (HMAC-SHA-256 over `timestamp.body`, 5-minute tolerance, constant-time comparison).
+**`@sudoblessed/gateway-pay-server`** (Node 22.12+): `GatewayServerClient` (`createPaymentIntent`, `retrievePaymentIntent`, `retrievePayment`) and `signWebhookPayload` / `verifyWebhook` (HMAC-SHA-256 over `timestamp.body`, 5-minute tolerance, constant-time comparison).
 
 ```bash
-pnpm --filter @gateway/pay-server test
+pnpm --filter @sudoblessed/gateway-pay-server test
 ```
 
 **`@gateway/mock-gateway`**: a Hono app built by `createMockGateway({ merchants })`, following [ADR 0003](docs/security/adr/0003-mock-gateway-scope.md): it accepts only mock tokens, never contacts Apple, keeps state in memory and refuses to start with `NODE_ENV=production`. Its tests send attack requests and run the real web SDK against it.
@@ -387,7 +387,7 @@ pnpm --filter @gateway/merchant-demo test
 
 All packages share one version. To release `X.Y.Z`:
 
-1. Set the version in the four `packages/*/package.json` files, `GatewayPaySDK.podspec` (root), `SDK_VERSION` in `packages/core/src/http/headers.ts` and `SDKInfo.version` in `packages/pay-ios/Sources/GatewayPaySDK/SDKInfo.swift`. `version.test.ts` fails until they all match. `GatewayPayReactNative.podspec` reads its version from `package.json`.
+1. Set the version in the root and four `packages/*/package.json` files, `GatewayPaySDK.podspec` (root), the installation steps in `Merchant-Doc.md` and `packages/pay-react-native/README.md`, `SDK_VERSION` in `packages/core/src/http/headers.ts` and `SDKInfo.version` in `packages/pay-ios/Sources/GatewayPaySDK/SDKInfo.swift`. `version.test.ts` fails until they all match. `GatewayPayReactNative.podspec` reads its version from `package.json`.
 2. Move the `Unreleased` entry in `CHANGELOG.md` to `[X.Y.Z] - <date>`.
 3. Merge to `main` and wait for every workflow to pass.
 4. Pack the JavaScript packages from a clean build:
@@ -398,5 +398,9 @@ All packages share one version. To release `X.Y.Z`:
    for p in core pay-web pay-server pay-react-native; do (cd packages/$p && pnpm pack --pack-destination ../../release); done
    ```
    `pnpm pack` turns the `workspace:` dependencies into normal version ranges.
-5. Tag `vX.Y.Z` on `main` and create a GitHub Release with the changelog entry, attaching the four `.tgz` files from `release/`. The User Guide's installation commands download them from there, and Swift Package Manager and CocoaPods resolve the tag.
-
+5. Tag `vX.Y.Z` on `main` and create a GitHub Release with the changelog entry, attaching the four `.tgz` files from `release/`. Attach them while the release is still a draft: published releases are immutable. Swift Package Manager and CocoaPods resolve the tag.
+6. Publish the same four files to npm, `core` first because the others depend on it. It needs `npm login` as the owner of the `@sudoblessed` scope, and two-factor authentication:
+   ```bash
+   for p in core server web react-native; do npm publish ./release/sudoblessed-gateway-pay-$p-X.Y.Z.tgz --access public || break; done
+   ```
+   Publish the packed files, never `npm publish` from a package folder: npm doesn't convert the `workspace:` dependencies, so the result couldn't be installed. A published version can't be replaced; fix mistakes with a new version.

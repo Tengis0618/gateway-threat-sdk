@@ -86,7 +86,7 @@ Severity is the rating before mitigation. A threat with no "Residual risk" line 
 - **Mitigation:** the merchant server creates an intent, and the gateway uses the intent's amount and ignores any amount from the client (ADR 0001). The amount shown in the sheet comes from the gateway.
 - **Test:** `tampered amount is rejected or ignored`.
 - **Residual risk:** a merchant that creates intents from unverified client input still has this problem.
-- **Done:** Step 2.1. The merchant server creates a payment intent with `@gateway/pay-server`; the SDKs send no amount, and the mock charges the intent total and refuses a token for any other amount. Tests: `apps/mock-gateway/test/intents.test.ts` ("ignores any amount the client sends…", "rejects a token whose amount doesn't match…"), `sdk-web.test.ts`, `PaymentSubmitterTests`.
+- **Done:** Step 2.1. The merchant server creates a payment intent with `@sudoblessed/gateway-pay-server`; the SDKs send no amount, and the mock charges the intent total and refuses a token for any other amount. Tests: `apps/mock-gateway/test/intents.test.ts` ("ignores any amount the client sends…", "rejects a token whose amount doesn't match…"), `sdk-web.test.ts`, `PaymentSubmitterTests`.
 
 ### T2: API key extracted from a client
 

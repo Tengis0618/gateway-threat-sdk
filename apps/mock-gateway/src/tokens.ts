@@ -1,7 +1,7 @@
 // Fake Apple Pay tokens. They have the real token's shape, so SDK parsers handle them,
 // but carry a marker the mock checks. The mock never decrypts or accepts a real token.
 // This module is browser-safe: the simulator uses it too.
-import type { ApplePayToken } from "@gateway/pay-core";
+import type { ApplePayToken } from "@sudoblessed/gateway-pay-core";
 
 export const MOCK_TOKEN_SIGNATURE = "MOCK_SIGNATURE_NOT_A_REAL_TOKEN";
 const MOCK_MARKER = "gateway-pay-mock";

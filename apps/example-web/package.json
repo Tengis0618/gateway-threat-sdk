@@ -10,8 +10,8 @@
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
-        "@gateway/pay-core": "workspace:*",
-        "@gateway/pay-web": "workspace:*"
+        "@sudoblessed/gateway-pay-core": "workspace:*",
+        "@sudoblessed/gateway-pay-web": "workspace:*"
     },
     "devDependencies": {
         "@gateway/mock-gateway": "workspace:*",

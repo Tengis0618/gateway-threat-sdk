@@ -1,6 +1,32 @@
 # Changelog
 
-All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Every package (`@gateway/pay-core`, `@gateway/pay-web`, `@gateway/pay-react-native`, `@gateway/pay-server` and `GatewayPaySDK`) shares one version number.
+All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Every package (`@sudoblessed/gateway-pay-core`, `-web`, `-react-native` and `-server`, and `GatewayPaySDK`) shares one version number.
+
+## [0.1.1] - 2026-12-29
+
+The JavaScript packages are now on the npm registry, under new names. The API is unchanged.
+
+### Changed
+
+- **Breaking: the JavaScript packages are renamed**, because npm only lets a scope's owner publish under it. Replace `@gateway/pay-` with `@sudoblessed/gateway-pay-` in your dependencies and imports:
+
+  | 0.1.0 | 0.1.1 |
+  |---|---|
+  | `@gateway/pay-core` | `@sudoblessed/gateway-pay-core` |
+  | `@gateway/pay-web` | `@sudoblessed/gateway-pay-web` |
+  | `@gateway/pay-server` | `@sudoblessed/gateway-pay-server` |
+  | `@gateway/pay-react-native` | `@sudoblessed/gateway-pay-react-native` |
+
+- Install with `npm install <package>` instead of tarball URLs; `gateway-pay-core` is installed automatically.
+- `GatewayPaySDK` for iOS keeps its name and has no code changes besides its version number.
+
+### Added
+
+- A README for each npm package, and repository links in their manifests.
+
+### Known limitations
+
+- As in 0.1.0: no real payment has been made with this release, and it isn't certified with any payment processor. `GatewayPaySDK` isn't on CocoaPods trunk.
 
 ## [0.1.0] - 2026-12-23
 
@@ -43,4 +69,5 @@ The first public release: a reference implementation of Apple Pay through a paym
 - Android has no native payment flow; React Native falls back to the web checkout.
 - The packages aren't on the npm registry or CocoaPods trunk.
 
+[0.1.1]: https://github.com/Tengis0618/gateway-threat-sdk/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Tengis0618/gateway-threat-sdk/releases/tag/v0.1.0

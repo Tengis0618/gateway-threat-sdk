@@ -12,6 +12,7 @@ const packageVersion = (dir: string) => (JSON.parse(read(`${dir}/package.json`))
 describe("SDK version", () => {
     it("is the same in every published package, podspec and header", () => {
         const found = {
+            "root": packageVersion(".."),
             "pay-core": packageVersion("core"),
             "pay-web": packageVersion("pay-web"),
             "pay-react-native": packageVersion("pay-react-native"),
@@ -21,6 +22,14 @@ describe("SDK version", () => {
         };
         for (const [where, version] of Object.entries(found)) {
             expect(version, where).toBe(SDK_VERSION);
+        }
+    });
+
+    it("is the one the installation docs tell people to use", () => {
+        for (const doc of ["../Merchant-Doc.md", "pay-react-native/README.md"]) {
+            const versions = [...read(doc).matchAll(/(?::tag => 'v|exact: "|Exact Version\*\* `)(\d+\.\d+\.\d+)/g)].map((m) => m[1]);
+            expect(versions.length, doc).toBeGreaterThan(0);
+            expect(new Set(versions), doc).toEqual(new Set([SDK_VERSION]));
         }
     });
 });

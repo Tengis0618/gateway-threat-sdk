@@ -4,9 +4,9 @@ module.exports = {
     moduleFileExtensions: ["ts", "tsx", "js", "jsx", "json"],
     testMatch: ["**/__tests__/**/*.test.(ts|tsx|js|jsx)"],
     transformIgnorePatterns: [
-        "node_modules/(?!(?:\\.pnpm/)?(?:@?react-native|@react-navigation|@gateway|jest-react-native|zod))",
+        "node_modules/(?!(?:\\.pnpm/)?(?:@?react-native|@react-navigation|@sudoblessed|jest-react-native|zod))",
     ],
     moduleNameMapper: {
-        "^@gateway/pay-core$": "<rootDir>/../core/src/index.ts",
+        "^@sudoblessed/gateway-pay-core$": "<rootDir>/../core/src/index.ts",
     },
 };
