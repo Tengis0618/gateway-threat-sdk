@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "@sudoblessed/gateway-pay-web": "workspace:^",
     "@types/applepayjs": "^14.0.9",
     "@types/node": "22.20.7",
