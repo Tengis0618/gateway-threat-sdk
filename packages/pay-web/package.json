@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "@testing-library/dom": "^10.4.2",
     "@types/node": "22.20.7",
     "jsdom": "^29.1.1",

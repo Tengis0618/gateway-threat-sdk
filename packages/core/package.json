@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@gateway/eslint-config": "workspace:*",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "fast-check": "4.11.0",
     "@types/node": "22.20.7",
     "tsup": "^8.5.1",
